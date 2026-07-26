@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  openid       String?       @unique
+  nickname     String?
+  avatarUrl    String?
+  recognitions Recognition[]
+  feedback     Feedback[]
+  createdAt    DateTime      @default(now())
+}
+
+model Product {
+  id             String                 @id @default(cuid())
+  barcode        String?                @unique
+  name           String
+  brand          String?
+  category       String?
+  spec           String?
+  imageUrl       String?
+  candidates     RecognitionCandidate[]
+  priceSnapshots PriceSnapshot[]
+  priceResults   RecognitionPriceResult[]
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+}
+
+model Recognition {
+  id           String                    @id @default(cuid())
+  userId       String?
+  user         User?                     @relation(fields: [userId], references: [id])
+  imageUrl     String
+  thumbnailUrl String?
+  status       String
+  topProductId String?
+  rawResult    Json?
+  candidates   RecognitionCandidate[]
+  priceResults RecognitionPriceResult[]
+  feedback     Feedback[]
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+}
+
+model RecognitionCandidate {
+  id            String      @id @default(cuid())
+  recognitionId String
+  recognition   Recognition @relation(fields: [recognitionId], references: [id])
+  productId     String?
+  product       Product?    @relation(fields: [productId], references: [id])
+  name          String
+  brand         String?
+  category      String?
+  spec          String?
+  confidence    Float
+  rank          Int
+  createdAt     DateTime    @default(now())
+}
+
+model PriceSource {
+  id             String          @id @default(cuid())
+  name           String
+  type           String
+  baseUrl        String?
+  enabled        Boolean         @default(true)
+  priceSnapshots PriceSnapshot[]
+  createdAt      DateTime        @default(now())
+}
+
+model PriceSnapshot {
+  id         String      @id @default(cuid())
+  productId  String
+  product    Product     @relation(fields: [productId], references: [id])
+  sourceId   String
+  source     PriceSource @relation(fields: [sourceId], references: [id])
+  price      Decimal
+  currency   String      @default("CNY")
+  region     String?
+  url        String?
+  capturedAt DateTime    @default(now())
+}
+
+model RecognitionPriceResult {
+  id            String      @id @default(cuid())
+  recognitionId String
+  recognition   Recognition @relation(fields: [recognitionId], references: [id])
+  productId     String?
+  product       Product?    @relation(fields: [productId], references: [id])
+  minPrice      Decimal
+  maxPrice      Decimal
+  medianPrice   Decimal
+  currency      String      @default("CNY")
+  confidence    Float
+  sourceCount   Int
+  createdAt     DateTime    @default(now())
+}
+
+model Feedback {
+  id                String      @id @default(cuid())
+  recognitionId     String
+  recognition       Recognition @relation(fields: [recognitionId], references: [id])
+  userId            String?
+  user              User?       @relation(fields: [userId], references: [id])
+  type              String
+  selectedProductId String?
+  comment           String?
+  createdAt         DateTime    @default(now())
+}

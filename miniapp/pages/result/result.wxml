@@ -1,0 +1,39 @@
+<view class="page result-page" wx:if="{{result}}">
+  <image class="product-image" src="{{result.imageUrl}}" mode="aspectFill"></image>
+
+  <view class="result-main">
+    <text class="name">{{result.topCandidate.name}}</text>
+    <text class="meta">{{result.topCandidate.brand}} · {{result.topCandidate.spec}} · 置信度 {{confidenceText}}</text>
+    <view class="price-line">
+      <text class="currency">¥</text>
+      <text class="price">{{result.price.min}}-{{result.price.max}}</text>
+    </view>
+    <text class="note">参考中位价 ¥{{result.price.median}}</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">价格来源</text>
+    <block wx:for="{{result.sources}}" wx:key="name">
+      <view class="source-row">
+        <text>{{item.name}}</text>
+        <text>¥{{item.price}}</text>
+      </view>
+    </block>
+  </view>
+
+  <view class="section" wx:if="{{result.candidates.length}}">
+    <text class="section-title">其他可能商品</text>
+    <block wx:for="{{result.candidates}}" wx:key="productId">
+      <view class="candidate-row">
+        <text>{{item.name}}</text>
+        <text>{{item.confidence}}</text>
+      </view>
+    </block>
+  </view>
+
+  <button class="secondary-button" bindtap="reportWrong">识别不准确</button>
+</view>
+
+<view class="page loading-page" wx:else>
+  <text>{{message}}</text>
+</view>

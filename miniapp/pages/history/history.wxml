@@ -1,0 +1,15 @@
+<view class="page history-page">
+  <block wx:for="{{items}}" wx:key="recognitionId">
+    <view class="history-item" bindtap="openResult" data-id="{{item.recognitionId}}">
+      <image class="thumb" src="{{item.thumbnailUrl}}" mode="aspectFill"></image>
+      <view class="copy">
+        <text class="name">{{item.productName}}</text>
+        <text class="detail">¥{{item.priceRange}} · {{item.createdAt}}</text>
+      </view>
+    </view>
+  </block>
+
+  <view class="empty" wx:if="{{!items.length}}">
+    <text>暂无识别记录</text>
+  </view>
+</view>
