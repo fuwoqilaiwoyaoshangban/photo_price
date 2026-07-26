@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Photo Price
 
 拍照识别商品并展示参考价格的小程序项目骨架。
@@ -56,3 +57,7 @@ npm run dev
 - [接口契约](docs/api-contract.md)
 - [数据库模型](docs/database-schema.md)
 - [开发路线图](docs/roadmap.md)
+=======
+# photo_price
+拍照识别商品价格
+>>>>>>> 4451a42b94ace9f42d27193ddd421d4b2f65334f
