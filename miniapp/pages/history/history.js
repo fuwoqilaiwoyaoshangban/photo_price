@@ -12,8 +12,12 @@ Page({
 
   async loadHistory() {
     try {
-      const userId = encodeURIComponent(app.globalData.anonymousUserId);
-      const data = await request(`/recognitions/history?userId=${userId}&page=1&pageSize=20`);
+      const storeId = encodeURIComponent(app.globalData.storeId);
+      if (!storeId) {
+        this.setData({ items: [] });
+        return;
+      }
+      const data = await request(`/recognitions/history?storeId=${storeId}&page=1&pageSize=20`);
       this.setData({ items: data.items || [] });
     } catch (error) {
       this.setData({ items: [] });

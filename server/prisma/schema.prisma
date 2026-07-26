@@ -8,32 +8,98 @@ datasource db {
 }
 
 model User {
+  id              String         @id @default(cuid())
+  openid          String?        @unique
+  nickname        String?
+  avatarUrl       String?
+  storeMembers    StoreMember[]
+  createdProducts Product[]      @relation("ProductCreatedBy")
+  productImages   ProductImage[] @relation("ProductImageCreatedBy")
+  manualPrices    ManualPrice[]
+  recognitions    Recognition[]
+  feedback        Feedback[]
+  createdAt       DateTime       @default(now())
+}
+
+model Store {
   id           String        @id @default(cuid())
-  openid       String?       @unique
-  nickname     String?
-  avatarUrl    String?
+  code         String        @unique
+  name         String
+  members      StoreMember[]
+  products     Product[]
   recognitions Recognition[]
-  feedback     Feedback[]
   createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model StoreMember {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  role      String   @default("clerk")
+  createdAt DateTime @default(now())
+
+  @@unique([storeId, userId])
+  @@index([userId])
 }
 
 model Product {
   id             String                 @id @default(cuid())
-  barcode        String?                @unique
+  storeId        String
+  store          Store                  @relation(fields: [storeId], references: [id])
+  createdById    String?
+  createdBy      User?                  @relation("ProductCreatedBy", fields: [createdById], references: [id])
+  barcode        String?
   name           String
   brand          String?
   category       String?
   spec           String?
   imageUrl       String?
+  images         ProductImage[]
+  manualPrices   ManualPrice[]
   candidates     RecognitionCandidate[]
   priceSnapshots PriceSnapshot[]
   priceResults   RecognitionPriceResult[]
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
+
+  @@unique([storeId, barcode])
+  @@index([storeId, updatedAt])
+}
+
+model ProductImage {
+  id              String   @id @default(cuid())
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id])
+  createdById     String?
+  createdBy       User?    @relation("ProductImageCreatedBy", fields: [createdById], references: [id])
+  imageUrl        String
+  differenceHash  String?
+  embedding       Json?
+  createdAt       DateTime @default(now())
+
+  @@index([productId])
+}
+
+model ManualPrice {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id])
+  price       Decimal
+  currency    String   @default("CNY")
+  createdAt   DateTime @default(now())
+
+  @@index([productId, createdAt])
 }
 
 model Recognition {
   id           String                    @id @default(cuid())
+  storeId      String
+  store        Store                     @relation(fields: [storeId], references: [id])
   userId       String?
   user         User?                     @relation(fields: [userId], references: [id])
   imageUrl     String
@@ -46,6 +112,8 @@ model Recognition {
   feedback     Feedback[]
   createdAt    DateTime                  @default(now())
   updatedAt    DateTime                  @updatedAt
+
+  @@index([storeId, createdAt])
 }
 
 model RecognitionCandidate {

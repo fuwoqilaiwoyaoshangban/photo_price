@@ -2,112 +2,64 @@
 
 基础路径：`/v1`
 
-## 创建识别任务
+## 录入或更新商品价格
 
-`POST /recognitions`
-
-请求类型：`multipart/form-data`
+`POST /products`，请求类型为 `multipart/form-data`。
 
 字段：
 
-- `image`: 商品图片文件，必填。
-- `userId`: 用户 ID，可选，MVP 可用匿名 ID。
-- `source`: `camera` 或 `album`。
+- `image`：商品图片，必填，支持 JPG、PNG、WebP，最大 8MB。
+- `storeId`：当前店铺标识，必填。
+- `userId`：操作员工标识，必填。
+- `name`：商品名称，选填。
+- `price`：商品价格，必填，必须大于 0。
+- `source`：`camera` 或 `album`。
 
-响应：
-
-```json
-{
-  "recognitionId": "rec_123",
-  "status": "completed",
-  "imageUrl": "https://cdn.example.com/images/rec_123.jpg",
-  "topCandidate": {
-    "productId": "prod_123",
-    "name": "示例商品",
-    "brand": "示例品牌",
-    "category": "食品饮料",
-    "spec": "500ml",
-    "confidence": 0.86
-  },
-  "price": {
-    "min": 3.9,
-    "max": 5.9,
-    "median": 4.9,
-    "currency": "CNY",
-    "confidence": 0.78,
-    "updatedAt": "2026-07-26T00:00:00.000Z"
-  },
-  "sources": [
-    {
-      "name": "内部价格库",
-      "price": 4.9,
-      "url": null,
-      "updatedAt": "2026-07-26T00:00:00.000Z"
-    }
-  ],
-  "candidates": []
-}
-```
-
-## 查询识别详情
-
-`GET /recognitions/:id`
-
-响应同创建识别任务。
-
-## 查询历史
-
-`GET /recognitions/history?userId=xxx&page=1&pageSize=20`
-
-响应：
+响应示例：
 
 ```json
 {
-  "items": [
-    {
-      "recognitionId": "rec_123",
-      "thumbnailUrl": "https://cdn.example.com/thumb.jpg",
-      "productName": "示例商品",
-      "priceRange": "3.90-5.90",
-      "createdAt": "2026-07-26T00:00:00.000Z"
-    }
-  ],
-  "page": 1,
-  "pageSize": 20,
-  "total": 1
+  "productId": "prod_123",
+  "productName": "矿泉水 550ml",
+  "imageUrl": "http://localhost:3000/uploads/product_123.jpg",
+  "price": 2.5,
+  "currency": "CNY",
+  "matchedExisting": false,
+  "priceCount": 1,
+  "createdAt": "2026-07-26T00:00:00.000Z",
+  "updatedAt": "2026-07-26T00:00:00.000Z"
 }
 ```
 
-## 提交纠错反馈
+## 查询店铺商品
 
-`POST /recognitions/:id/feedback`
+`GET /products?storeId=STORE001&page=1&pageSize=20`
 
-请求：
+返回当前店铺最近更新的商品，绝不跨店查询。
 
-```json
-{
-  "userId": "user_123",
-  "type": "wrong_product",
-  "selectedProductId": "prod_456",
-  "comment": "包装相似，但规格不对"
-}
-```
+## 拍照查价
 
-响应：
+`POST /recognitions`，请求类型为 `multipart/form-data`。
 
-```json
-{
-  "ok": true
-}
-```
+字段：`image`、`storeId`、`userId`、`source`。命中后返回商品、最新价格、`priceHistory`、查询图片和历史样本图片。
 
-## 错误格式
+未命中响应：
 
 ```json
 {
   "error": {
-    "code": "IMAGE_TOO_LARGE",
-    "message": "图片大小不能超过 8MB"
+    "code": "PRODUCT_NOT_FOUND",
+    "message": "没有找到历史定价，请先录入商品价格"
   }
 }
 ```
+
+## 查询详情与历史
+
+- `GET /recognitions/:id`：查询单次识别详情。
+- `GET /recognitions/history?storeId=STORE001&page=1&pageSize=20`：查询当前店铺识别历史。
+- `POST /recognitions/:id/feedback`：提交错误商品、错误价格或图片不清晰反馈。
+
+## 生产鉴权要求
+
+MVP 为方便联调直接接收 `storeId`。生产服务必须从已验证会话中取得 `userId`，再检查 `StoreMember`，不能依靠客户端自行声明店铺身份。

@@ -1,15 +1,12 @@
 const { API_BASE_URL } = require("./config");
 
-function uploadRecognition(filePath, source, userId) {
+function upload(filePath, path, formData) {
   return new Promise((resolve, reject) => {
     wx.uploadFile({
-      url: `${API_BASE_URL}/recognitions`,
+      url: `${API_BASE_URL}${path}`,
       filePath,
       name: "image",
-      formData: {
-        source,
-        userId
-      },
+      formData,
       success(res) {
         try {
           const data = JSON.parse(res.data);
@@ -24,6 +21,24 @@ function uploadRecognition(filePath, source, userId) {
       },
       fail: reject
     });
+  });
+}
+
+function uploadRecognition(filePath, source, userId, storeId) {
+  return upload(filePath, "/recognitions", {
+    source,
+    userId,
+    storeId
+  });
+}
+
+function uploadProduct(filePath, input) {
+  return upload(filePath, "/products", {
+    source: input.source,
+    userId: input.userId,
+    storeId: input.storeId,
+    name: input.name || "",
+    price: String(input.price)
   });
 }
 
@@ -47,5 +62,6 @@ function request(path, options = {}) {
 
 module.exports = {
   uploadRecognition,
+  uploadProduct,
   request
 };

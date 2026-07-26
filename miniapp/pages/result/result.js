@@ -5,6 +5,9 @@ Page({
     id: "",
     result: null,
     confidenceText: "",
+    priceText: "",
+    updatedAtText: "",
+    priceHistory: [],
     message: "正在加载..."
   },
 
@@ -30,10 +33,28 @@ Page({
 
   applyResult(result) {
     const confidence = Math.round((result.topCandidate.confidence || 0) * 100);
+    const priceHistory = (result.priceHistory || []).map((item) => ({
+      ...item,
+      priceText: Number(item.price).toFixed(2),
+      createdAtText: formatTime(item.createdAt)
+    }));
+
     this.setData({
       result,
-      confidenceText: `${confidence}%`
+      confidenceText: `${confidence}%`,
+      priceText: Number(result.price.median).toFixed(2),
+      updatedAtText: formatTime(result.price.updatedAt),
+      priceHistory
     });
+  },
+
+  continueLookup() {
+    wx.navigateBack();
+  },
+
+  updatePrice() {
+    wx.setStorageSync("requestedHomeMode", "record");
+    wx.navigateBack();
   },
 
   async reportWrong() {
@@ -42,7 +63,7 @@ Page({
         method: "POST",
         data: {
           type: "wrong_product",
-          comment: "用户在结果页反馈识别不准确"
+          comment: "店员在结果页反馈商品匹配不准确"
         }
       });
       wx.showToast({ title: "已收到反馈", icon: "success" });
@@ -51,3 +72,7 @@ Page({
     }
   }
 });
+
+function formatTime(value) {
+  return value ? value.replace("T", " ").slice(0, 16) : "";
+}

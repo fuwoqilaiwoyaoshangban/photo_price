@@ -1,37 +1,40 @@
 <view class="page result-page" wx:if="{{result}}">
-  <image class="product-image" src="{{result.imageUrl}}" mode="aspectFill"></image>
+  <view class="image-compare">
+    <view class="image-column">
+      <image class="product-image" src="{{result.imageUrl}}" mode="aspectFill"></image>
+      <text class="image-label">本次拍摄</text>
+    </view>
+    <view class="image-column">
+      <image class="product-image" src="{{result.matchedImageUrl}}" mode="aspectFill"></image>
+      <text class="image-label">历史样本</text>
+    </view>
+  </view>
 
   <view class="result-main">
     <text class="name">{{result.topCandidate.name}}</text>
-    <text class="meta">{{result.topCandidate.brand}} · {{result.topCandidate.spec}} · 置信度 {{confidenceText}}</text>
+    <text class="meta">店铺价格库 · 匹配度 {{confidenceText}}</text>
     <view class="price-line">
       <text class="currency">¥</text>
-      <text class="price">{{result.price.min}}-{{result.price.max}}</text>
+      <text class="price">{{priceText}}</text>
     </view>
-    <text class="note">参考中位价 ¥{{result.price.median}}</text>
+    <text class="note">上次定价 {{updatedAtText}}</text>
   </view>
 
-  <view class="section">
-    <text class="section-title">价格来源</text>
-    <block wx:for="{{result.sources}}" wx:key="name">
+  <view class="section" wx:if="{{priceHistory.length}}">
+    <text class="section-title">价格记录</text>
+    <block wx:for="{{priceHistory}}" wx:key="createdAt">
       <view class="source-row">
-        <text>{{item.name}}</text>
-        <text>¥{{item.price}}</text>
+        <text>{{item.createdAtText}}</text>
+        <text class="history-price">¥{{item.priceText}}</text>
       </view>
     </block>
   </view>
 
-  <view class="section" wx:if="{{result.candidates.length}}">
-    <text class="section-title">其他可能商品</text>
-    <block wx:for="{{result.candidates}}" wx:key="productId">
-      <view class="candidate-row">
-        <text>{{item.name}}</text>
-        <text>{{item.confidence}}</text>
-      </view>
-    </block>
+  <view class="result-actions">
+    <button class="primary-button" bindtap="continueLookup">继续查价</button>
+    <button class="secondary-button" bindtap="updatePrice">重新定价</button>
   </view>
-
-  <button class="secondary-button" bindtap="reportWrong">识别不准确</button>
+  <button class="feedback-button" bindtap="reportWrong">商品匹配不准确</button>
 </view>
 
 <view class="page loading-page" wx:else>

@@ -1,9 +1,11 @@
 App({
   globalData: {
-    anonymousUserId: ""
+    anonymousUserId: "",
+    storeId: ""
   },
 
   onLaunch() {
+    this.globalData.storeId = wx.getStorageSync("storeId") || "";
     const storedId = wx.getStorageSync("anonymousUserId");
     if (storedId) {
       this.globalData.anonymousUserId = storedId;

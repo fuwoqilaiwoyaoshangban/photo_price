@@ -5,7 +5,7 @@
     "pages/history/history"
   ],
   "window": {
-    "navigationBarTitleText": "拍照估价",
+    "navigationBarTitleText": "店铺查价",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f6f7f9"

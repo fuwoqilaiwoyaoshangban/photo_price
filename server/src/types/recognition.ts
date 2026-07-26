@@ -27,8 +27,15 @@ export type RecognitionResult = {
   recognitionId: string;
   status: "pending" | "processing" | "completed" | "failed";
   imageUrl: string;
+  matchedImageUrl: string;
   topCandidate: ProductCandidate;
   price: PriceResult;
+  priceHistory: Array<{
+    price: number;
+    currency: "CNY";
+    createdByUserId: string;
+    createdAt: string;
+  }>;
   sources: PriceSource[];
   candidates: ProductCandidate[];
   createdAt: string;

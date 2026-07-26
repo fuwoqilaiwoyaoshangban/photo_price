@@ -4,12 +4,12 @@
       <image class="thumb" src="{{item.thumbnailUrl}}" mode="aspectFill"></image>
       <view class="copy">
         <text class="name">{{item.productName}}</text>
-        <text class="detail">¥{{item.priceRange}} · {{item.createdAt}}</text>
+        <text class="detail">¥{{item.price}} · {{item.createdAt}}</text>
       </view>
     </view>
   </block>
 
   <view class="empty" wx:if="{{!items.length}}">
-    <text>暂无识别记录</text>
+    <text>当前店铺暂无查询记录</text>
   </view>
 </view>

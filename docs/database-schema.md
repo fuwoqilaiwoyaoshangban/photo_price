@@ -1,97 +1,33 @@
 # 数据库模型
 
-## 核心表
+## 核心关系
 
-### users
+```mermaid
+erDiagram
+  STORE ||--o{ STORE_MEMBER : has
+  USER ||--o{ STORE_MEMBER : joins
+  STORE ||--o{ PRODUCT : owns
+  PRODUCT ||--o{ PRODUCT_IMAGE : has
+  PRODUCT ||--o{ MANUAL_PRICE : priced_by
+  STORE ||--o{ RECOGNITION : scopes
+  USER ||--o{ MANUAL_PRICE : creates
+  USER ||--o{ RECOGNITION : performs
+```
 
-- `id`
-- `openid`
-- `nickname`
-- `avatar_url`
-- `created_at`
+## 关键表
 
-### recognitions
+- `stores`：店铺 ID、唯一店铺码、名称。
+- `store_members`：店铺与用户关系、角色；`store_id + user_id` 唯一。
+- `users`：微信 `openid`、昵称和头像。
+- `products`：必须关联店铺，可包含名称、条码、品牌和规格；条码只在店铺内唯一。
+- `product_images`：商品样本图片、感知哈希或视觉向量、录入人。
+- `manual_prices`：每次人工定价，不覆盖旧值；包含价格、币种、录入人和时间。
+- `recognitions`：店铺范围内的查询任务、操作人、查询图片和匹配结果。
+- `feedback`：误匹配或错误价格反馈。
 
-- `id`
-- `user_id`
-- `image_url`
-- `thumbnail_url`
-- `status`
-- `top_product_id`
-- `raw_result`
-- `created_at`
-- `updated_at`
+## 约束
 
-### recognition_candidates
-
-- `id`
-- `recognition_id`
-- `product_id`
-- `name`
-- `brand`
-- `category`
-- `spec`
-- `confidence`
-- `rank`
-- `created_at`
-
-### products
-
-- `id`
-- `barcode`
-- `name`
-- `brand`
-- `category`
-- `spec`
-- `image_url`
-- `created_at`
-- `updated_at`
-
-### price_sources
-
-- `id`
-- `name`
-- `type`
-- `base_url`
-- `enabled`
-- `created_at`
-
-### price_snapshots
-
-- `id`
-- `product_id`
-- `source_id`
-- `price`
-- `currency`
-- `region`
-- `url`
-- `captured_at`
-
-### recognition_price_results
-
-- `id`
-- `recognition_id`
-- `product_id`
-- `min_price`
-- `max_price`
-- `median_price`
-- `currency`
-- `confidence`
-- `source_count`
-- `created_at`
-
-### feedback
-
-- `id`
-- `recognition_id`
-- `user_id`
-- `type`
-- `selected_product_id`
-- `comment`
-- `created_at`
-
-## 设计要点
-
-- 识别原始结果保存在 `recognitions.raw_result`，方便排查和二次训练。
-- 价格结果保存为快照，不只实时查询，方便历史页复现当时价格。
-- 用户纠错单独建表，后续可作为商品库校正和模型评估数据。
+- 所有商品与识别查询必须带 `store_id` 索引。
+- 查询商品详情时同时校验当前会话的店铺成员关系。
+- 金额使用数据库 `Decimal`，接口层限制为正数和合理上限。
+- 价格采用追加历史记录的方式，最新价格由 `created_at` 最大的一条得出。

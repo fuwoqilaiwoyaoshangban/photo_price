@@ -1,12 +1,75 @@
 <view class="page home-page">
-  <view class="summary">
-    <text class="title">拍照识别商品价格</text>
-    <text class="subtitle">拍下包装、条码或商品正面，获取参考价格区间。</text>
+  <view class="store-bar">
+    <view class="store-copy">
+      <text class="store-label">当前店铺</text>
+      <text class="store-name">{{storeId || '未设置'}}</text>
+    </view>
+    <button class="store-action" size="mini" bindtap="openStoreSetup">切换</button>
   </view>
 
-  <view class="actions">
-    <button class="primary-button" bindtap="chooseFromCamera" loading="{{uploading}}">拍照识别</button>
-    <button class="secondary-button" bindtap="chooseFromAlbum" disabled="{{uploading}}">从相册选择</button>
+  <view class="store-setup" wx:if="{{showStoreSetup}}">
+    <input
+      class="store-input"
+      value="{{storeDraft}}"
+      maxlength="64"
+      placeholder="输入店铺码"
+      bindinput="onStoreInput"
+    />
+    <button class="primary-button compact-button" bindtap="saveStore">确认店铺</button>
+  </view>
+
+  <view class="summary">
+    <text class="title">店铺商品价格</text>
+    <text class="subtitle">{{mode === 'lookup' ? '拍照查询店内统一价格' : '录入或更新店内商品价格'}}</text>
+  </view>
+
+  <view class="mode-switch">
+    <view class="mode-option {{mode === 'lookup' ? 'active' : ''}}" data-mode="lookup" bindtap="switchMode">拍照查价</view>
+    <view class="mode-option {{mode === 'record' ? 'active' : ''}}" data-mode="record" bindtap="switchMode">录入商品</view>
+  </view>
+
+  <view class="lookup-panel" wx:if="{{mode === 'lookup'}}">
+    <button class="primary-button" bindtap="lookupFromCamera" loading="{{querying}}">拍照查询</button>
+    <button class="secondary-button" bindtap="lookupFromAlbum" disabled="{{querying}}">从相册查询</button>
+  </view>
+
+  <view class="record-panel" wx:else>
+    <image wx:if="{{selectedImage}}" class="selected-image" src="{{selectedImage}}" mode="aspectFill"></image>
+    <view wx:else class="image-placeholder">
+      <text>尚未选择商品图片</text>
+    </view>
+
+    <view class="image-actions">
+      <button class="secondary-button small-button" bindtap="recordFromCamera">拍照</button>
+      <button class="secondary-button small-button" bindtap="recordFromAlbum">相册</button>
+    </view>
+
+    <view class="form-field">
+      <text class="field-label">商品名称</text>
+      <input
+        class="text-input"
+        value="{{productName}}"
+        maxlength="100"
+        placeholder="选填"
+        bindinput="onNameInput"
+      />
+    </view>
+
+    <view class="form-field">
+      <text class="field-label">商品价格 <text class="required">*</text></text>
+      <view class="price-input-wrap">
+        <text class="price-prefix">¥</text>
+        <input
+          class="price-input"
+          value="{{productPrice}}"
+          type="digit"
+          placeholder="0.00"
+          bindinput="onPriceInput"
+        />
+      </view>
+    </view>
+
+    <button class="primary-button" bindtap="saveProduct" loading="{{saving}}" disabled="{{saving}}">保存店铺价格</button>
   </view>
 
   <view class="status" wx:if="{{message}}">
@@ -15,17 +78,19 @@
 
   <view class="recent">
     <view class="section-head">
-      <text>最近识别</text>
-      <text class="link" bindtap="goHistory">全部</text>
+      <text>最近定价</text>
+      <text class="link" bindtap="goHistory">查询记录</text>
     </view>
-    <block wx:for="{{recentItems}}" wx:key="recognitionId">
-      <view class="recent-item" bindtap="openResult" data-id="{{item.recognitionId}}">
-        <image class="thumb" src="{{item.thumbnailUrl}}" mode="aspectFill"></image>
+    <block wx:for="{{recentItems}}" wx:key="productId">
+      <view class="recent-item">
+        <image class="thumb" src="{{item.imageUrl}}" mode="aspectFill"></image>
         <view class="recent-copy">
           <text class="name">{{item.productName}}</text>
-          <text class="price">¥{{item.priceRange}}</text>
+          <text class="price">¥{{item.price}}</text>
         </view>
+        <text class="price-count">{{item.priceCount}} 次定价</text>
       </view>
     </block>
+    <view class="empty-recent" wx:if="{{storeId && !recentItems.length}}">暂无商品定价</view>
   </view>
 </view>
