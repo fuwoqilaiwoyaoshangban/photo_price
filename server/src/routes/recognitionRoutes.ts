@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   createRecognition,
+  confirmRecognition,
   getRecognition,
   getRecognitionHistory,
   submitFeedback
@@ -11,5 +12,6 @@ export const recognitionRouter = Router();
 
 recognitionRouter.post("/", imageUpload.single("image"), createRecognition);
 recognitionRouter.get("/history", getRecognitionHistory);
+recognitionRouter.post("/:id/confirm", confirmRecognition);
 recognitionRouter.get("/:id", getRecognition);
 recognitionRouter.post("/:id/feedback", submitFeedback);

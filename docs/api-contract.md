@@ -43,6 +43,25 @@
 
 字段：`image`、`storeId`、`userId`、`source`。命中后返回商品、最新价格、`priceHistory`、查询图片和历史样本图片。
 
+匹配顺序：
+
+1. 图片内识别到条码时，按当前店铺的条码精确匹配。
+2. 没有条码时，按商品主体图片特征匹配当前店铺的 Top 3 商品。
+3. 置信度达到自动阈值时返回 `completed`。
+4. 置信度处于候选区间时返回 `needs_confirmation`，前端展示候选商品。
+
+候选确认：`POST /recognitions/:id/confirm`
+
+```json
+{
+  "storeId": "STORE001",
+  "userId": "clerk_123",
+  "productId": "prod_123"
+}
+```
+
+确认成功后，本次查询图片会加入该商品的图片样本。
+
 未命中响应：
 
 ```json
@@ -53,6 +72,8 @@
   }
 }
 ```
+
+低于候选阈值才会返回 `PRODUCT_NOT_FOUND`。
 
 ## 查询详情与历史
 

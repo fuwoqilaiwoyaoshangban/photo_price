@@ -5,13 +5,16 @@ import { uploadsDir } from "./config/paths.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { productRouter } from "./routes/productRoutes.js";
 import { recognitionRouter } from "./routes/recognitionRoutes.js";
+import { usesLocalStorage } from "./services/storageService.js";
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
 
 app.use(cors());
 app.use(express.json());
-app.use("/uploads", express.static(uploadsDir));
+if (usesLocalStorage) {
+  app.use("/uploads", express.static(uploadsDir));
+}
 app.use("/v1/products", productRouter);
 app.use("/v1/recognitions", recognitionRouter);
 

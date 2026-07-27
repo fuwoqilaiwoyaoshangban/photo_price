@@ -90,6 +90,41 @@
   font-weight: 700;
 }
 
+.candidate-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.candidate-button {
+  min-height: 88rpx;
+  margin: 0;
+  padding: 14rpx 20rpx;
+  border: 1rpx solid #d7e3f8;
+  border-radius: 8rpx;
+  background: #f8fbff;
+  color: #18202b;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  line-height: 1.4;
+}
+
+.candidate-button::after {
+  border: 0;
+}
+
+.candidate-name {
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.candidate-detail {
+  color: #667085;
+  font-size: 24rpx;
+}
+
 .result-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

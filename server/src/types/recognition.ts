@@ -5,6 +5,9 @@ export type ProductCandidate = {
   category: string;
   spec: string;
   confidence: number;
+  price?: number;
+  barcode?: string;
+  matchType?: "barcode" | "visual" | "manual_confirmation";
 };
 
 export type PriceResult = {
@@ -25,7 +28,7 @@ export type PriceSource = {
 
 export type RecognitionResult = {
   recognitionId: string;
-  status: "pending" | "processing" | "completed" | "failed";
+  status: "pending" | "processing" | "needs_confirmation" | "completed" | "failed";
   imageUrl: string;
   matchedImageUrl: string;
   topCandidate: ProductCandidate;

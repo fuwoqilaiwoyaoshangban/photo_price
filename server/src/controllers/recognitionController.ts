@@ -15,6 +15,12 @@ const feedbackSchema = z.object({
   comment: z.string().max(500).optional()
 });
 
+const confirmationSchema = z.object({
+  storeId: z.string().trim().min(1, "店铺标识不能为空"),
+  userId: z.string().trim().min(1, "用户标识不能为空"),
+  productId: z.string().trim().min(1, "商品标识不能为空")
+});
+
 export async function createRecognition(req: Request, res: Response, next: NextFunction) {
   try {
     if (!req.file) {
@@ -46,6 +52,19 @@ export async function getRecognition(req: Request, res: Response, next: NextFunc
       return;
     }
 
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function confirmRecognition(req: Request, res: Response, next: NextFunction) {
+  try {
+    const payload = confirmationSchema.parse(req.body);
+    const result = await recognitionService.confirm({
+      recognitionId: req.params.id,
+      ...payload
+    });
     res.json(result);
   } catch (error) {
     next(error);

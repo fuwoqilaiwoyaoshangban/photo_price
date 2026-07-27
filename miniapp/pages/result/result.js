@@ -1,4 +1,5 @@
 const { request } = require("../../utils/api");
+const app = getApp();
 
 Page({
   data: {
@@ -8,6 +9,11 @@ Page({
     priceText: "",
     updatedAtText: "",
     priceHistory: [],
+    candidates: [],
+    needsConfirmation: false,
+    confirming: false,
+    matchLabel: "",
+    noteText: "",
     message: "正在加载..."
   },
 
@@ -38,14 +44,51 @@ Page({
       priceText: Number(item.price).toFixed(2),
       createdAtText: formatTime(item.createdAt)
     }));
+    const candidates = (result.candidates || []).map((item) => ({
+      ...item,
+      priceText: Number(item.price || 0).toFixed(2),
+      confidenceText: `${Math.round((item.confidence || 0) * 100)}%`
+    }));
+    const needsConfirmation = result.status === "needs_confirmation";
+    const matchLabel = result.topCandidate.matchType === "barcode"
+      ? "条码精确匹配"
+      : result.topCandidate.matchType === "manual_confirmation"
+        ? "店员已确认"
+        : needsConfirmation ? "视觉候选" : "视觉匹配";
 
     this.setData({
       result,
       confidenceText: `${confidence}%`,
       priceText: Number(result.price.median).toFixed(2),
       updatedAtText: formatTime(result.price.updatedAt),
-      priceHistory
+      priceHistory,
+      candidates,
+      needsConfirmation,
+      matchLabel,
+      noteText: needsConfirmation ? "确认候选商品后采用此价格" : `上次定价 ${formatTime(result.price.updatedAt)}`
     });
+  },
+
+  async confirmCandidate(event) {
+    const productId = event.currentTarget.dataset.productId;
+    this.setData({ confirming: true });
+    try {
+      const result = await request(`/recognitions/${this.data.id}/confirm`, {
+        method: "POST",
+        data: {
+          storeId: app.globalData.storeId,
+          userId: app.globalData.anonymousUserId,
+          productId
+        }
+      });
+      wx.setStorageSync(`recognition:${result.recognitionId}`, result);
+      this.applyResult(result);
+      wx.showToast({ title: "已确认商品", icon: "success" });
+    } catch (error) {
+      wx.showToast({ title: "确认失败，请重试", icon: "none" });
+    } finally {
+      this.setData({ confirming: false });
+    }
   },
 
   continueLookup() {

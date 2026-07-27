@@ -12,12 +12,28 @@
 
   <view class="result-main">
     <text class="name">{{result.topCandidate.name}}</text>
-    <text class="meta">店铺价格库 · 匹配度 {{confidenceText}}</text>
+    <text class="meta">{{matchLabel}} · 匹配度 {{confidenceText}}</text>
     <view class="price-line">
       <text class="currency">¥</text>
       <text class="price">{{priceText}}</text>
     </view>
-    <text class="note">上次定价 {{updatedAtText}}</text>
+    <text class="note">{{noteText}}</text>
+  </view>
+
+  <view class="section candidate-section" wx:if="{{needsConfirmation}}">
+    <text class="section-title">请选择匹配商品</text>
+    <block wx:for="{{candidates}}" wx:key="productId">
+      <button
+        class="candidate-button"
+        loading="{{confirming}}"
+        disabled="{{confirming}}"
+        data-product-id="{{item.productId}}"
+        bindtap="confirmCandidate"
+      >
+        <text class="candidate-name">{{item.name}}</text>
+        <text class="candidate-detail">¥{{item.priceText}} · 匹配度 {{item.confidenceText}}</text>
+      </button>
+    </block>
   </view>
 
   <view class="section" wx:if="{{priceHistory.length}}">

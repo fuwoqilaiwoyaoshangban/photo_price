@@ -1,51 +1,106 @@
 import sharp from "sharp";
 import type { ImageFingerprint } from "../types/catalog.js";
 
-const HASH_WIDTH = 9;
-const HASH_HEIGHT = 8;
-const COLOR_SIZE = 4;
+const GLOBAL_HASH_WIDTH = 9;
+const GLOBAL_HASH_HEIGHT = 8;
+const GLOBAL_COLOR_SIZE = 4;
+const CENTER_HASH_WIDTH = 17;
+const CENTER_HASH_HEIGHT = 16;
+const CENTER_COLOR_SIZE = 8;
 
 export const imageFingerprintService = {
   async create(buffer: Buffer): Promise<ImageFingerprint> {
-    const [grayPixels, colorPixels] = await Promise.all([
-      sharp(buffer)
-        .rotate()
-        .resize(HASH_WIDTH, HASH_HEIGHT, { fit: "fill" })
-        .grayscale()
-        .raw()
-        .toBuffer(),
-      sharp(buffer)
-        .rotate()
-        .resize(COLOR_SIZE, COLOR_SIZE, { fit: "fill" })
-        .removeAlpha()
-        .raw()
-        .toBuffer()
+    const centerBuffer = await sharp(buffer)
+      .rotate()
+      .resize(512, 512, { fit: "cover", position: "centre" })
+      .extract({ left: 96, top: 64, width: 320, height: 384 })
+      .toBuffer();
+    const [global, center] = await Promise.all([
+      createFingerprintView(
+        sharp(buffer).rotate(),
+        GLOBAL_HASH_WIDTH,
+        GLOBAL_HASH_HEIGHT,
+        GLOBAL_COLOR_SIZE
+      ),
+      createFingerprintView(
+        sharp(centerBuffer),
+        CENTER_HASH_WIDTH,
+        CENTER_HASH_HEIGHT,
+        CENTER_COLOR_SIZE
+      )
     ]);
 
     return {
-      differenceHash: createDifferenceHash(grayPixels),
-      colorVector: createColorVector(colorPixels)
+      differenceHash: global.differenceHash,
+      colorVector: global.colorVector,
+      centerDifferenceHash: center.differenceHash,
+      centerColorVector: center.colorVector
     };
   },
 
   similarity(left: ImageFingerprint, right: ImageFingerprint): number {
-    const hashScore = hashSimilarity(left.differenceHash, right.differenceHash);
-    const colorScore = vectorSimilarity(left.colorVector, right.colorVector);
-    return round(0.65 * hashScore + 0.35 * colorScore, 4);
+    const globalScore = viewSimilarity(
+      left.differenceHash,
+      left.colorVector,
+      right.differenceHash,
+      right.colorVector
+    );
+    const hasCenterFeatures = Boolean(
+      left.centerDifferenceHash &&
+      left.centerColorVector &&
+      right.centerDifferenceHash &&
+      right.centerColorVector
+    );
+    const centerScore = hasCenterFeatures
+      ? viewSimilarity(
+          left.centerDifferenceHash,
+          left.centerColorVector,
+          right.centerDifferenceHash,
+          right.centerColorVector
+        )
+      : globalScore;
+
+    return round(0.15 * globalScore + 0.85 * centerScore, 4);
   }
 };
 
-function createDifferenceHash(pixels: Buffer): string {
+async function createFingerprintView(
+  image: sharp.Sharp,
+  hashWidth: number,
+  hashHeight: number,
+  colorSize: number
+) {
+  const [grayPixels, colorPixels] = await Promise.all([
+    image.clone().resize(hashWidth, hashHeight, { fit: "fill" }).grayscale().raw().toBuffer(),
+    image.clone().resize(colorSize, colorSize, { fit: "fill" }).removeAlpha().raw().toBuffer()
+  ]);
+
+  return {
+    differenceHash: createDifferenceHash(grayPixels, hashWidth, hashHeight),
+    colorVector: createColorVector(colorPixels)
+  };
+}
+
+function viewSimilarity(
+  leftHash: string,
+  leftColor: number[],
+  rightHash: string,
+  rightColor: number[]
+) {
+  return 0.65 * hashSimilarity(leftHash, rightHash) + 0.35 * vectorSimilarity(leftColor, rightColor);
+}
+
+function createDifferenceHash(pixels: Buffer, width: number, height: number): string {
   let hash = 0n;
 
-  for (let y = 0; y < HASH_HEIGHT; y += 1) {
-    for (let x = 0; x < HASH_WIDTH - 1; x += 1) {
-      const offset = y * HASH_WIDTH + x;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width - 1; x += 1) {
+      const offset = y * width + x;
       hash = (hash << 1n) | (pixels[offset] > pixels[offset + 1] ? 1n : 0n);
     }
   }
 
-  return hash.toString(16).padStart(16, "0");
+  return hash.toString(16).padStart(((width - 1) * height) / 4, "0");
 }
 
 function createColorVector(pixels: Buffer): number[] {
@@ -72,7 +127,7 @@ function hashSimilarity(left: string, right: string): number {
     difference >>= 1n;
   }
 
-  return 1 - distance / 64;
+  return 1 - distance / (Math.max(left.length, right.length) * 4);
 }
 
 function vectorSimilarity(left: number[], right: number[]): number {

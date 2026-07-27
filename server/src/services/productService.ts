@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
 import { imageFingerprintService } from "./imageFingerprintService.js";
+import { barcodeService } from "./barcodeService.js";
 import { catalogStore } from "./catalogStore.js";
 import { storageService } from "./storageService.js";
 
@@ -15,6 +16,7 @@ export const productService = {
     source: "camera" | "album";
   }) {
     const fingerprint = await imageFingerprintService.create(input.file.buffer);
+    const barcode = await barcodeService.detect(input.file.buffer);
     const storedImage = await storageService.saveImage(input.file, "product");
     const now = new Date().toISOString();
     const registration = await catalogStore.registerProduct({
@@ -22,6 +24,7 @@ export const productService = {
       userId: input.userId,
       name: input.name,
       price: input.price,
+      barcode: barcode || undefined,
       matchThreshold,
       image: {
         imageId: storedImage.id || `image_${nanoid(12)}`,
@@ -56,6 +59,7 @@ function toProductResponse(
   return {
     productId: product.productId,
     productName: product.name,
+    barcode: product.barcode || null,
     imageUrl: latestImage.imageUrl,
     price: latestPrice.value,
     currency: latestPrice.currency,

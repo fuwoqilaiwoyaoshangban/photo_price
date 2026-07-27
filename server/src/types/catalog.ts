@@ -3,6 +3,8 @@ import type { RecognitionResult } from "./recognition.js";
 export type ImageFingerprint = {
   differenceHash: string;
   colorVector: number[];
+  centerDifferenceHash: string;
+  centerColorVector: number[];
 };
 
 export type CatalogImage = {
@@ -26,6 +28,7 @@ export type CatalogProduct = {
   storeId: string;
   createdByUserId: string;
   name: string;
+  barcode?: string;
   images: CatalogImage[];
   prices: CatalogPrice[];
   createdAt: string;
@@ -35,11 +38,24 @@ export type CatalogProduct = {
 export type StoredRecognition = {
   storeId: string;
   userId: string;
+  source?: "camera" | "album";
+  queryFingerprint?: ImageFingerprint;
   result: RecognitionResult;
+};
+
+export type CatalogFeedback = {
+  feedbackId: string;
+  recognitionId: string;
+  userId?: string;
+  type: "wrong_product" | "wrong_price" | "unclear_image";
+  selectedProductId?: string;
+  comment?: string;
+  createdAt: string;
 };
 
 export type CatalogState = {
   version: 1;
   products: CatalogProduct[];
   recognitions: StoredRecognition[];
+  feedback: CatalogFeedback[];
 };
