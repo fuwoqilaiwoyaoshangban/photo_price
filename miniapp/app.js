@@ -1,7 +1,8 @@
 App({
   globalData: {
     anonymousUserId: "",
-    storeId: ""
+    storeId: "",
+    recognitionImages: {}
   },
 
   onLaunch() {

@@ -121,6 +121,7 @@ Page({
         this.data.storeId
       );
       wx.setStorageSync(`recognition:${result.recognitionId}`, result);
+      app.globalData.recognitionImages[result.recognitionId] = filePath;
       wx.navigateTo({ url: `/pages/result/result?id=${result.recognitionId}` });
     } catch (error) {
       if (errorCode(error) === "PRODUCT_NOT_FOUND") {

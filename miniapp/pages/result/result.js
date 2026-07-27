@@ -12,6 +12,10 @@ Page({
     candidates: [],
     needsConfirmation: false,
     confirming: false,
+    currentImageUrl: "",
+    sampleImageUrl: "",
+    currentImageFailed: false,
+    sampleImageFailed: false,
     matchLabel: "",
     noteText: "",
     message: "正在加载..."
@@ -26,14 +30,16 @@ Page({
     const cached = wx.getStorageSync(`recognition:${id}`);
     if (cached) {
       this.applyResult(cached);
-      return;
     }
 
     try {
       const result = await request(`/recognitions/${id}`);
+      wx.setStorageSync(`recognition:${id}`, result);
       this.applyResult(result);
     } catch (error) {
-      this.setData({ message: "结果不存在或已过期。" });
+      if (!cached) {
+        this.setData({ message: "结果不存在或已过期。" });
+      }
     }
   },
 
@@ -50,6 +56,15 @@ Page({
       confidenceText: `${Math.round((item.confidence || 0) * 100)}%`
     }));
     const needsConfirmation = result.status === "needs_confirmation";
+    const localImageUrl = app.globalData.recognitionImages[result.recognitionId];
+    const currentImageUrl = localImageUrl || result.imageUrl || "";
+    const sampleImageUrl = result.matchedImageUrl || "";
+    const currentImageFailed = !currentImageUrl || (
+      currentImageUrl === this.data.currentImageUrl && this.data.currentImageFailed
+    );
+    const sampleImageFailed = !sampleImageUrl || (
+      sampleImageUrl === this.data.sampleImageUrl && this.data.sampleImageFailed
+    );
     const matchLabel = result.topCandidate.matchType === "barcode"
       ? "条码精确匹配"
       : result.topCandidate.matchType === "manual_confirmation"
@@ -64,9 +79,39 @@ Page({
       priceHistory,
       candidates,
       needsConfirmation,
+      currentImageUrl,
+      sampleImageUrl,
+      currentImageFailed,
+      sampleImageFailed,
       matchLabel,
       noteText: needsConfirmation ? "确认候选商品后采用此价格" : `上次定价 ${formatTime(result.price.updatedAt)}`
     });
+  },
+
+  previewImage(event) {
+    const current = event.currentTarget.dataset.url;
+    if (!current) {
+      wx.showToast({ title: "图片暂不可用", icon: "none" });
+      return;
+    }
+
+    const urls = [this.data.currentImageUrl, this.data.sampleImageUrl].filter(Boolean);
+    wx.previewImage({
+      current,
+      urls,
+      fail() {
+        wx.showToast({ title: "图片预览失败", icon: "none" });
+      }
+    });
+  },
+
+  handleImageError(event) {
+    const type = event.currentTarget.dataset.type;
+    if (type === "current") {
+      this.setData({ currentImageFailed: true });
+      return;
+    }
+    this.setData({ sampleImageFailed: true });
   },
 
   async confirmCandidate(event) {

@@ -4,4 +4,5 @@ dist/
 uploads/
 server/data/*.json
 *.log
+deploy/
 .DS_Store
