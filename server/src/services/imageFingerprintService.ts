@@ -68,6 +68,30 @@ export const imageFingerprintService = {
       : global.score;
 
     return round(Math.max(backgroundTolerantScore, alignmentTolerantScore), 4);
+  },
+
+  productSimilarity(query: ImageFingerprint, samples: ImageFingerprint[]) {
+    const ranked = samples
+      .map((sample, index) => ({
+        index,
+        score: this.similarity(query, sample)
+      }))
+      .sort((left, right) => right.score - left.score);
+    const best = ranked[0];
+    if (!best) {
+      return { confidence: 0, bestIndex: -1, bestScore: 0 };
+    }
+
+    const second = ranked[1];
+    const confidence = second
+      ? 0.85 * best.score + 0.15 * second.score
+      : best.score;
+
+    return {
+      confidence: round(confidence, 4),
+      bestIndex: best.index,
+      bestScore: best.score
+    };
   }
 };
 

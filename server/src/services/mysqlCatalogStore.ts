@@ -87,7 +87,13 @@ export const mysqlCatalogStore: CatalogStore = {
         include: productInclude
       });
       if (barcodeProduct) {
-        return [{ product: toCatalogProduct(barcodeProduct), confidence: 1, matchType: "barcode" }];
+        const product = toCatalogProduct(barcodeProduct);
+        return [{
+          product,
+          matchedImage: product.images[product.images.length - 1],
+          confidence: 1,
+          matchType: "barcode"
+        }];
       }
     }
 
@@ -95,12 +101,14 @@ export const mysqlCatalogStore: CatalogStore = {
     return products
       .map((product) => {
         const catalogProduct = toCatalogProduct(product);
+        const score = imageFingerprintService.productSimilarity(
+          fingerprint,
+          catalogProduct.images.map((image) => image.fingerprint)
+        );
         return {
           product: catalogProduct,
-          confidence: catalogProduct.images.reduce(
-            (best, image) => Math.max(best, imageFingerprintService.similarity(fingerprint, image.fingerprint)),
-            0
-          ),
+          matchedImage: catalogProduct.images[score.bestIndex],
+          confidence: score.confidence,
           matchType: "visual" as const
         };
       })
@@ -186,6 +194,7 @@ export const mysqlCatalogStore: CatalogStore = {
 
     await prisma.$transaction(async (transaction) => {
       await transaction.productImage.create({ data: { productId, ...toImageCreateInput(image) } });
+      await transaction.product.update({ where: { id: productId }, data: { updatedAt: new Date() } });
       const staleImages = await transaction.productImage.findMany({
         where: { productId },
         select: { id: true },

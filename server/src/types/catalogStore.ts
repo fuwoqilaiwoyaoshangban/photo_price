@@ -8,6 +8,7 @@ import type { RecognitionFeedback, RecognitionResult } from "./recognition.js";
 
 export type CatalogMatch = {
   product: CatalogProduct;
+  matchedImage: CatalogImage;
   confidence: number;
   matchType: "barcode" | "visual";
 };

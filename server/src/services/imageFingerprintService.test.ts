@@ -52,6 +52,19 @@ test("keeps a centered product match when the photo background changes", async (
   const blankScore = imageFingerprintService.similarity(lightFingerprint, blankFingerprint);
   const rotatedScore = imageFingerprintService.similarity(lightFingerprint, rotatedFingerprint);
   const zoomedScore = imageFingerprintService.similarity(lightFingerprint, zoomedFingerprint);
+  const multiSampleScore = imageFingerprintService.productSimilarity(rotatedFingerprint, [
+    otherFingerprint,
+    lightFingerprint,
+    darkFingerprint
+  ]);
+  const unrelatedMultiSampleScore = imageFingerprintService.productSimilarity(otherFingerprint, [
+    lightFingerprint,
+    darkFingerprint
+  ]);
+  const blankMultiSampleScore = imageFingerprintService.productSimilarity(blankFingerprint, [
+    lightFingerprint,
+    darkFingerprint
+  ]);
 
   assert.ok(backgroundVariantScore >= 0.6, `background score was ${backgroundVariantScore}`);
   assert.ok(
@@ -62,6 +75,17 @@ test("keeps a centered product match when the photo background changes", async (
   assert.ok(blankScore < 0.76, `blank photo score was ${blankScore}`);
   assert.ok(rotatedScore >= 0.76, `rotated product score was ${rotatedScore}`);
   assert.ok(zoomedScore >= 0.76, `zoomed product score was ${zoomedScore}`);
+  assert.equal(multiSampleScore.bestIndex, 1);
+  assert.ok(multiSampleScore.confidence >= 0.76, `multi-sample score was ${multiSampleScore.confidence}`);
+  assert.ok(multiSampleScore.bestScore >= multiSampleScore.confidence);
+  assert.ok(
+    unrelatedMultiSampleScore.confidence < 0.76,
+    `unrelated multi-sample score was ${unrelatedMultiSampleScore.confidence}`
+  );
+  assert.ok(
+    blankMultiSampleScore.confidence < 0.76,
+    `blank multi-sample score was ${blankMultiSampleScore.confidence}`
+  );
 });
 
 test("supports fingerprints saved before center features were introduced", async () => {

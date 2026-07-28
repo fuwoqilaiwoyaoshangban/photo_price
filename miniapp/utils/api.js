@@ -42,6 +42,14 @@ function uploadProduct(filePath, input) {
   });
 }
 
+function uploadProductImage(filePath, productId, input) {
+  return upload(filePath, `/products/${encodeURIComponent(productId)}/images`, {
+    source: input.source,
+    userId: input.userId,
+    storeId: input.storeId
+  });
+}
+
 function request(path, options = {}) {
   return new Promise((resolve, reject) => {
     wx.request({
@@ -63,5 +71,6 @@ function request(path, options = {}) {
 module.exports = {
   uploadRecognition,
   uploadProduct,
+  uploadProductImage,
   request
 };

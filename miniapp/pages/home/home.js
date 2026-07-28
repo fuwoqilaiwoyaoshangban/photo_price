@@ -1,5 +1,5 @@
 const app = getApp();
-const { uploadProduct, uploadRecognition, request } = require("../../utils/api");
+const { uploadProduct, uploadProductImage, uploadRecognition, request } = require("../../utils/api");
 const { previewImage, resolveImagePath } = require("../../utils/image");
 
 Page({
@@ -8,8 +8,7 @@ Page({
     storeId: "",
     storeDraft: "",
     showStoreSetup: false,
-    selectedImage: "",
-    selectedSource: "camera",
+    selectedImages: [],
     productName: "",
     productPrice: "",
     querying: false,
@@ -106,8 +105,19 @@ Page({
     }
   },
 
-  previewSelectedImage() {
-    previewImage(this.data.selectedImage, [this.data.selectedImage]);
+  previewSelectedImage(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    const images = this.data.selectedImages.map((item) => item.filePath);
+    previewImage(images[index], images);
+  },
+
+  removeSelectedImage(event) {
+    if (this.data.saving) {
+      return;
+    }
+    const index = Number(event.currentTarget.dataset.index);
+    const selectedImages = this.data.selectedImages.filter((_item, itemIndex) => itemIndex !== index);
+    this.setData({ selectedImages, message: "" });
   },
 
   previewRecentImage(event) {
@@ -150,8 +160,14 @@ Page({
       return;
     }
 
+    const remaining = action === "record" ? 6 - this.data.selectedImages.length : 1;
+    if (remaining <= 0) {
+      wx.showToast({ title: "最多添加 6 张照片", icon: "none" });
+      return;
+    }
+
     wx.chooseMedia({
-      count: 1,
+      count: remaining,
       mediaType: ["image"],
       sourceType: [source],
       success: async (res) => {
@@ -160,7 +176,14 @@ Page({
           await this.submitLookup(filePath, source);
           return;
         }
-        this.setData({ selectedImage: filePath, selectedSource: source, message: "" });
+        const additions = res.tempFiles.map((file) => ({
+          filePath: file.tempFilePath,
+          source
+        }));
+        this.setData({
+          selectedImages: this.data.selectedImages.concat(additions).slice(0, 6),
+          message: ""
+        });
       }
     });
   },
@@ -181,8 +204,7 @@ Page({
       if (errorCode(error) === "PRODUCT_NOT_FOUND") {
         this.setData({
           mode: "record",
-          selectedImage: filePath,
-          selectedSource: source,
+          selectedImages: [{ filePath, source }],
           message: "该商品还没有定价，请补充价格后保存。"
         });
         return;
@@ -205,7 +227,7 @@ Page({
     if (!this.ensureStore()) {
       return;
     }
-    if (!this.data.selectedImage) {
+    if (!this.data.selectedImages.length) {
       wx.showToast({ title: "请先拍摄商品", icon: "none" });
       return;
     }
@@ -218,20 +240,43 @@ Page({
 
     this.setData({ saving: true, message: "正在保存店铺价格..." });
     try {
-      const result = await uploadProduct(this.data.selectedImage, {
-        source: this.data.selectedSource,
+      const images = this.data.selectedImages;
+      const primaryImage = images[0];
+      const result = await uploadProduct(primaryImage.filePath, {
+        source: primaryImage.source,
         userId: app.globalData.anonymousUserId,
         storeId: this.data.storeId,
         name: this.data.productName.trim(),
         price
       });
-      wx.showToast({ title: result.matchedExisting ? "价格已更新" : "商品已录入", icon: "success" });
+      let failedCount = 0;
+      for (let index = 1; index < images.length; index += 1) {
+        this.setData({ message: `正在上传商品样本 ${index + 1}/${images.length}...` });
+        try {
+          await uploadSampleWithRetry(images[index], result.productId, {
+            userId: app.globalData.anonymousUserId,
+            storeId: this.data.storeId
+          });
+        } catch (error) {
+          failedCount += 1;
+        }
+      }
+
+      if (failedCount) {
+        wx.showModal({
+          title: "商品已保存",
+          content: `价格已保存，${images.length - failedCount}/${images.length} 张样本上传成功。`,
+          showCancel: false
+        });
+      } else {
+        wx.showToast({ title: result.matchedExisting ? "价格已更新" : "商品已录入", icon: "success" });
+      }
       this.setData({
         mode: "lookup",
-        selectedImage: "",
+        selectedImages: [],
         productName: "",
         productPrice: "",
-        message: ""
+        message: failedCount ? "部分样本上传失败，商品和价格已正常保存。" : ""
       });
       this.loadRecent();
     } catch (error) {
@@ -263,4 +308,18 @@ function errorCode(error) {
 
 function errorMessage(error, fallback) {
   return error && error.error && error.error.message ? error.error.message : fallback;
+}
+
+async function uploadSampleWithRetry(image, productId, context) {
+  try {
+    return await uploadProductImage(image.filePath, productId, {
+      ...context,
+      source: image.source
+    });
+  } catch (error) {
+    return uploadProductImage(image.filePath, productId, {
+      ...context,
+      source: image.source
+    });
+  }
 }

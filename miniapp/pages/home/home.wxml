@@ -34,23 +34,39 @@
   </view>
 
   <view class="record-panel" wx:else>
-    <image
-      wx:if="{{selectedImage}}"
-      class="selected-image"
-      src="{{selectedImage}}"
-      mode="aspectFit"
-      show-menu-by-longpress="{{true}}"
-      bindtap="previewSelectedImage"
-      aria-role="button"
-      aria-label="查看待录入商品大图"
-    ></image>
+    <view class="sample-grid" wx:if="{{selectedImages.length}}">
+      <block wx:for="{{selectedImages}}" wx:key="filePath">
+        <view class="sample-tile">
+          <image
+            class="sample-image"
+            src="{{item.filePath}}"
+            mode="aspectFill"
+            show-menu-by-longpress="{{true}}"
+            data-index="{{index}}"
+            bindtap="previewSelectedImage"
+            aria-role="button"
+            aria-label="查看商品样本大图"
+          ></image>
+          <text class="primary-sample" wx:if="{{index === 0}}">主图</text>
+          <button
+            class="remove-sample"
+            data-index="{{index}}"
+            catchtap="removeSelectedImage"
+            disabled="{{saving}}"
+            aria-label="删除商品样本"
+          >×</button>
+        </view>
+      </block>
+    </view>
     <view wx:else class="image-placeholder">
       <text>尚未选择商品图片</text>
     </view>
 
+    <text class="sample-count" wx:if="{{selectedImages.length}}">已选择 {{selectedImages.length}}/6 张</text>
+
     <view class="image-actions">
-      <button class="secondary-button small-button" bindtap="recordFromCamera">拍照</button>
-      <button class="secondary-button small-button" bindtap="recordFromAlbum">相册</button>
+      <button class="secondary-button small-button" bindtap="recordFromCamera" disabled="{{saving || selectedImages.length >= 6}}">拍照添加</button>
+      <button class="secondary-button small-button" bindtap="recordFromAlbum" disabled="{{saving || selectedImages.length >= 6}}">相册添加</button>
     </view>
 
     <view class="form-field">

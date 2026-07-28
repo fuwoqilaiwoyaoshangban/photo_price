@@ -31,6 +31,30 @@
 }
 ```
 
+## 追加商品图片样本
+
+`POST /products/:id/images`，请求类型为 `multipart/form-data`。
+
+字段：
+
+- `image`：同一商品的另一角度或场景图片，必填。
+- `storeId`：当前店铺标识，必填，商品必须属于该店铺。
+- `userId`：操作员工标识，必填。
+- `source`：`camera` 或 `album`。
+
+小程序先通过 `POST /products` 保存主图、商品和价格，再逐张调用此接口追加其余样本。每个商品最多保留 12 张样本；相似度达到 `0.98` 的重复图片不会重复保存，检测到与商品不一致的条码时返回 `BARCODE_CONFLICT`。
+
+响应示例：
+
+```json
+{
+  "productId": "prod_123",
+  "imageAdded": true,
+  "imageUrl": "https://img.example.com/product_456.jpg",
+  "sampleCount": 3
+}
+```
+
 ## 查询店铺商品
 
 `GET /products?storeId=STORE001&page=1&pageSize=20`
@@ -47,8 +71,9 @@
 
 1. 图片内识别到条码时，按当前店铺的条码精确匹配。
 2. 没有条码时，按商品主体图片特征匹配当前店铺的 Top 3 商品。
-3. 置信度达到自动阈值时返回 `completed`。
-4. 置信度处于候选区间时返回 `needs_confirmation`，前端展示候选商品。
+3. 多样本商品按最佳样本 85% 和次佳样本 15% 聚合得分，并返回实际命中的历史样本图片。
+4. 置信度达到自动阈值且与第二名保持最小分差时返回 `completed`。
+5. 置信度处于候选区间时返回 `needs_confirmation`，前端展示候选商品。
 
 候选确认：`POST /recognitions/:id/confirm`
 

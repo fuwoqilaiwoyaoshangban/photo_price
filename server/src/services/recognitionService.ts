@@ -1,4 +1,5 @@
 import type { RecognitionFeedback, RecognitionResult, ProductCandidate } from "../types/recognition.js";
+import type { CatalogImage } from "../types/catalog.js";
 import { AppError } from "../utils/appError.js";
 import { barcodeService } from "./barcodeService.js";
 import { catalogStore } from "./catalogStore.js";
@@ -16,6 +17,10 @@ const configuredAutoMatchThreshold = Number(process.env.AUTO_MATCH_THRESHOLD || 
 const autoMatchThreshold = Number.isFinite(configuredAutoMatchThreshold)
   ? Math.max(candidateMatchThreshold, configuredAutoMatchThreshold)
   : Math.max(candidateMatchThreshold, 0.82);
+const configuredAutoMatchMargin = Number(process.env.AUTO_MATCH_MIN_MARGIN || 0.03);
+const autoMatchMargin = Number.isFinite(configuredAutoMatchMargin)
+  ? Math.max(0, configuredAutoMatchMargin)
+  : 0.03;
 
 export const recognitionService = {
   async create(input: {
@@ -38,8 +43,11 @@ export const recognitionService = {
 
     const storedImage = await storageService.saveImage(input.file);
     const topMatch = eligibleMatches[0];
+    const runnerUp = eligibleMatches[1];
+    const hasClearLead = !runnerUp || topMatch.confidence - runnerUp.confidence >= autoMatchMargin;
     const status =
-      topMatch.matchType === "barcode" || topMatch.confidence >= autoMatchThreshold
+      topMatch.matchType === "barcode" ||
+      (topMatch.confidence >= autoMatchThreshold && hasClearLead)
         ? "completed"
         : "needs_confirmation";
     const result = createResult(
@@ -78,6 +86,7 @@ export const recognitionService = {
     }
     const match = {
       product,
+      matchedImage: product.images[product.images.length - 1],
       confidence: previousCandidate.confidence,
       matchType: "manual_confirmation" as const
     };
@@ -150,7 +159,6 @@ function createResult(
   createdAt = new Date().toISOString()
 ): RecognitionResult {
   const topProduct = topMatch.product;
-  const latestImage = topProduct.images[topProduct.images.length - 1];
   const latestPrice = topProduct.prices[topProduct.prices.length - 1];
   const topCandidate = toCandidate(topMatch);
 
@@ -158,7 +166,7 @@ function createResult(
     recognitionId,
     status,
     imageUrl,
-    matchedImageUrl: latestImage.imageUrl,
+    matchedImageUrl: topMatch.matchedImage.imageUrl,
     topCandidate,
     price: {
       min: latestPrice.value,
@@ -207,6 +215,7 @@ function toCandidate(match: Match): ProductCandidate {
 
 type Match = Awaited<ReturnType<typeof catalogStore.findMatches>>[number] | {
   product: Awaited<ReturnType<typeof catalogStore.findProduct>> & NonNullable<unknown>;
+  matchedImage: CatalogImage;
   confidence: number;
   matchType: "manual_confirmation";
 };

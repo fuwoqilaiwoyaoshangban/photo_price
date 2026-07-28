@@ -100,7 +100,12 @@ export const jsonCatalogStore: CatalogStore = {
       : undefined;
 
     if (barcodeMatch) {
-      return [{ product: barcodeMatch, confidence: 1, matchType: "barcode" as const }];
+      return [{
+        product: barcodeMatch,
+        matchedImage: barcodeMatch.images[barcodeMatch.images.length - 1],
+        confidence: 1,
+        matchType: "barcode" as const
+      }];
     }
 
     return findVisualMatches(state.products, storeId, fingerprint).slice(0, limit);
@@ -164,6 +169,7 @@ export const jsonCatalogStore: CatalogStore = {
       }
       product.images.push(image);
       product.images = product.images.slice(-12);
+      product.updatedAt = new Date().toISOString();
     });
   },
 
@@ -195,17 +201,26 @@ function findVisualMatches(
   products: CatalogProduct[],
   storeId: string,
   fingerprint: ImageFingerprint
-): Array<{ product: CatalogProduct; confidence: number; matchType: "visual" }> {
+): Array<{
+  product: CatalogProduct;
+  matchedImage: CatalogImage;
+  confidence: number;
+  matchType: "visual";
+}> {
   return products
     .filter((product) => product.storeId === storeId)
-    .map((product) => ({
-      product,
-      confidence: product.images.reduce(
-        (best, image) => Math.max(best, imageFingerprintService.similarity(fingerprint, image.fingerprint)),
-        0
-      ),
-      matchType: "visual" as const
-    }))
+    .map((product) => {
+      const score = imageFingerprintService.productSimilarity(
+        fingerprint,
+        product.images.map((image) => image.fingerprint)
+      );
+      return {
+        product,
+        matchedImage: product.images[score.bestIndex],
+        confidence: score.confidence,
+        matchType: "visual" as const
+      };
+    })
     .sort((left, right) => right.confidence - left.confidence);
 }
 

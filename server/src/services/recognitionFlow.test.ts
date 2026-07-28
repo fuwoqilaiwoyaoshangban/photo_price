@@ -69,7 +69,43 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
     });
     assert.equal(repeated.status, "completed");
     assert.equal(repeated.topCandidate.productId, product.productId);
-    assert.equal(repeated.topCandidate.confidence, 1);
+    assert.ok(repeated.topCandidate.confidence > 0.98);
+    assert.equal(repeated.matchedImageUrl, review.imageUrl);
+
+    const rotatedSample = await sharp(catalogPhoto)
+      .rotate(10, { background: "#eef2f6" })
+      .jpeg()
+      .toBuffer();
+    const addedSample = await productService.addImage({
+      file: toUpload(rotatedSample, "rotated-sample.jpg"),
+      productId: product.productId,
+      storeId: "STORE_FLOW_TEST",
+      userId: "clerk_1",
+      source: "camera"
+    });
+    assert.equal(addedSample.imageAdded, true);
+    assert.equal(addedSample.sampleCount, 3);
+
+    const duplicateSample = await productService.addImage({
+      file: toUpload(rotatedSample, "rotated-duplicate.jpg"),
+      productId: product.productId,
+      storeId: "STORE_FLOW_TEST",
+      userId: "clerk_1",
+      source: "camera"
+    });
+    assert.equal(duplicateSample.imageAdded, false);
+    assert.equal(duplicateSample.sampleCount, 3);
+
+    await assert.rejects(
+      () => productService.addImage({
+        file: toUpload(rotatedSample, "wrong-store.jpg"),
+        productId: product.productId,
+        storeId: "STORE_OTHER",
+        userId: "clerk_4",
+        source: "camera"
+      }),
+      (error: unknown) => (error as { code?: string }).code === "PRODUCT_NOT_FOUND"
+    );
 
     await assert.rejects(
       () => recognitionService.create({

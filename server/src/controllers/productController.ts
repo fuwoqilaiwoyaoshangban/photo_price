@@ -20,6 +20,12 @@ const listProductSchema = z.object({
   pageSize: z.coerce.number().int().positive().max(50).default(20)
 });
 
+const addProductImageSchema = z.object({
+  storeId: z.string().trim().min(1, "店铺标识不能为空").max(64, "店铺标识不能超过 64 个字符"),
+  userId: z.string().trim().min(1, "用户标识不能为空"),
+  source: z.enum(["camera", "album"]).default("camera")
+});
+
 export async function createProduct(req: Request, res: Response, next: NextFunction) {
   try {
     if (!req.file) {
@@ -48,6 +54,27 @@ export async function listProducts(req: Request, res: Response, next: NextFuncti
     const query = listProductSchema.parse(req.query);
     const result = await productService.list(query);
     res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function addProductImage(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.file) {
+      res.status(400).json({ error: { code: "IMAGE_REQUIRED", message: "请上传商品图片" } });
+      return;
+    }
+
+    const payload = addProductImageSchema.parse(req.body);
+    const result = await productService.addImage({
+      file: req.file,
+      productId: req.params.id,
+      storeId: payload.storeId,
+      userId: payload.userId,
+      source: payload.source
+    });
+    res.status(result.imageAdded ? 201 : 200).json(result);
   } catch (error) {
     next(error);
   }

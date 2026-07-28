@@ -119,12 +119,66 @@
   gap: 20rpx;
 }
 
-.selected-image,
 .image-placeholder {
   width: 100%;
   height: 360rpx;
   border-radius: 8rpx;
   background: #e9edf3;
+}
+
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.sample-tile {
+  position: relative;
+  height: 210rpx;
+  overflow: hidden;
+  border-radius: 8rpx;
+  background: #e9edf3;
+}
+
+.sample-image {
+  width: 100%;
+  height: 100%;
+}
+
+.primary-sample {
+  position: absolute;
+  left: 8rpx;
+  bottom: 8rpx;
+  padding: 4rpx 10rpx;
+  border-radius: 6rpx;
+  background: rgba(24, 32, 43, 0.78);
+  color: #ffffff;
+  font-size: 20rpx;
+}
+
+.remove-sample {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  width: 48rpx;
+  height: 48rpx;
+  min-height: 48rpx;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(24, 32, 43, 0.82);
+  color: #ffffff;
+  font-size: 34rpx;
+  line-height: 44rpx;
+}
+
+.remove-sample::after {
+  border: 0;
+}
+
+.sample-count {
+  color: #667085;
+  font-size: 24rpx;
 }
 
 .image-placeholder {
