@@ -39,7 +39,7 @@ export const imageFingerprintService = {
   },
 
   similarity(left: ImageFingerprint, right: ImageFingerprint): number {
-    const globalScore = viewSimilarity(
+    const global = viewSimilarity(
       left.differenceHash,
       left.colorVector,
       right.differenceHash,
@@ -51,16 +51,23 @@ export const imageFingerprintService = {
       right.centerDifferenceHash &&
       right.centerColorVector
     );
-    const centerScore = hasCenterFeatures
+    const center = hasCenterFeatures
       ? viewSimilarity(
           left.centerDifferenceHash,
           left.centerColorVector,
           right.centerDifferenceHash,
           right.centerColorVector
         )
-      : globalScore;
+      : global;
+    const backgroundTolerantScore = 0.15 * global.score + 0.85 * center.score;
+    const alignmentTolerantScore = hasCenterFeatures
+      ? 0.25 * global.hashScore +
+        0.20 * global.colorScore +
+        0.25 * center.hashScore +
+        0.30 * center.colorScore
+      : global.score;
 
-    return round(0.15 * globalScore + 0.85 * centerScore, 4);
+    return round(Math.max(backgroundTolerantScore, alignmentTolerantScore), 4);
   }
 };
 
@@ -87,7 +94,13 @@ function viewSimilarity(
   rightHash: string,
   rightColor: number[]
 ) {
-  return 0.65 * hashSimilarity(leftHash, rightHash) + 0.35 * vectorSimilarity(leftColor, rightColor);
+  const hashScore = hashSimilarity(leftHash, rightHash);
+  const colorScore = vectorSimilarity(leftColor, rightColor);
+  return {
+    hashScore,
+    colorScore,
+    score: 0.65 * hashScore + 0.35 * colorScore
+  };
 }
 
 function createDifferenceHash(pixels: Buffer, width: number, height: number): string {

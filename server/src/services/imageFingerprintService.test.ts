@@ -5,16 +5,40 @@ import type { ImageFingerprint } from "../types/catalog.js";
 import { imageFingerprintService } from "./imageFingerprintService.js";
 
 test("keeps a centered product match when the photo background changes", async () => {
-  const [lightBackground, darkBackground, otherProduct] = await Promise.all([
+  const [lightBackground, darkBackground, otherProduct, blankPhoto] = await Promise.all([
     createProductPhoto("#f1f5f9", "bottle"),
     createProductPhoto("#315c48", "bottle"),
-    createProductPhoto("#f1f5f9", "box")
+    createProductPhoto("#f1f5f9", "box"),
+    sharp({
+      create: { width: 600, height: 800, channels: 3, background: "#ffffff" }
+    }).jpeg().toBuffer()
+  ]);
+  const [rotatedProduct, zoomedProduct] = await Promise.all([
+    sharp(lightBackground)
+      .rotate(10, { background: "#f1f5f9" })
+      .jpeg()
+      .toBuffer(),
+    sharp(lightBackground)
+      .resize(720, 960)
+      .extract({ left: 60, top: 80, width: 600, height: 800 })
+      .jpeg()
+      .toBuffer()
   ]);
 
-  const [lightFingerprint, darkFingerprint, otherFingerprint] = await Promise.all([
+  const [
+    lightFingerprint,
+    darkFingerprint,
+    otherFingerprint,
+    blankFingerprint,
+    rotatedFingerprint,
+    zoomedFingerprint
+  ] = await Promise.all([
     imageFingerprintService.create(lightBackground),
     imageFingerprintService.create(darkBackground),
-    imageFingerprintService.create(otherProduct)
+    imageFingerprintService.create(otherProduct),
+    imageFingerprintService.create(blankPhoto),
+    imageFingerprintService.create(rotatedProduct),
+    imageFingerprintService.create(zoomedProduct)
   ]);
 
   const backgroundVariantScore = imageFingerprintService.similarity(
@@ -25,6 +49,9 @@ test("keeps a centered product match when the photo background changes", async (
     lightFingerprint,
     otherFingerprint
   );
+  const blankScore = imageFingerprintService.similarity(lightFingerprint, blankFingerprint);
+  const rotatedScore = imageFingerprintService.similarity(lightFingerprint, rotatedFingerprint);
+  const zoomedScore = imageFingerprintService.similarity(lightFingerprint, zoomedFingerprint);
 
   assert.ok(backgroundVariantScore >= 0.6, `background score was ${backgroundVariantScore}`);
   assert.ok(
@@ -32,6 +59,9 @@ test("keeps a centered product match when the photo background changes", async (
     `background score ${backgroundVariantScore} should exceed other product ${otherProductScore}`
   );
   assert.ok(otherProductScore < 0.76, `unrelated product score was ${otherProductScore}`);
+  assert.ok(blankScore < 0.76, `blank photo score was ${blankScore}`);
+  assert.ok(rotatedScore >= 0.76, `rotated product score was ${rotatedScore}`);
+  assert.ok(zoomedScore >= 0.76, `zoomed product score was ${zoomedScore}`);
 });
 
 test("supports fingerprints saved before center features were introduced", async () => {
