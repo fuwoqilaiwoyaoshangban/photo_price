@@ -11,16 +11,17 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
   process.env.UPLOADS_DIR = path.join(testRoot, "uploads");
   process.env.PUBLIC_BASE_URL = "http://test.local";
   process.env.AUTO_MATCH_THRESHOLD = "0.95";
-  process.env.CANDIDATE_MATCH_THRESHOLD = "0.60";
+  process.env.CANDIDATE_MATCH_THRESHOLD = "0.76";
 
   try {
     const [{ productService }, { recognitionService }] = await Promise.all([
       import("./productService.js"),
       import("./recognitionService.js")
     ]);
-    const [catalogPhoto, changedBackgroundPhoto] = await Promise.all([
+    const [catalogPhoto, changedBackgroundPhoto, unrelatedPhoto] = await Promise.all([
       createBottlePhoto("#eef2f6"),
-      createBottlePhoto("#2f604c")
+      createBottlePhoto("#2f604c"),
+      createBoxPhoto()
     ]);
     const product = await productService.create({
       file: toUpload(catalogPhoto, "catalog.jpg"),
@@ -30,6 +31,17 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
       price: 19.9,
       source: "camera"
     });
+
+    await assert.rejects(
+      () => recognitionService.create({
+        file: toUpload(unrelatedPhoto, "unrelated.jpg"),
+        storeId: "STORE_FLOW_TEST",
+        userId: "clerk_2",
+        source: "camera"
+      }),
+      (error: unknown) => (error as { code?: string }).code === "PRODUCT_NOT_FOUND"
+    );
+
     const review = await recognitionService.create({
       file: toUpload(changedBackgroundPhoto, "query.jpg"),
       storeId: "STORE_FLOW_TEST",
@@ -97,6 +109,20 @@ async function createBottlePhoto(background: string) {
 
   return sharp({
     create: { width: 600, height: 800, channels: 3, background }
+  })
+    .composite([{ input: Buffer.from(subject), top: 0, left: 0 }])
+    .jpeg()
+    .toBuffer();
+}
+
+async function createBoxPhoto() {
+  const subject = `<svg width="600" height="800" xmlns="http://www.w3.org/2000/svg">
+    <rect x="115" y="155" width="370" height="500" fill="#f9d648" stroke="#17202a" stroke-width="14"/>
+    <path d="M145 215 L455 595 M455 215 L145 595" stroke="#24724a" stroke-width="42"/>
+  </svg>`;
+
+  return sharp({
+    create: { width: 600, height: 800, channels: 3, background: "#eef2f6" }
   })
     .composite([{ input: Buffer.from(subject), top: 0, left: 0 }])
     .jpeg()

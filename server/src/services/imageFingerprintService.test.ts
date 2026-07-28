@@ -31,6 +31,7 @@ test("keeps a centered product match when the photo background changes", async (
     backgroundVariantScore > otherProductScore,
     `background score ${backgroundVariantScore} should exceed other product ${otherProductScore}`
   );
+  assert.ok(otherProductScore < 0.76, `unrelated product score was ${otherProductScore}`);
 });
 
 test("supports fingerprints saved before center features were introduced", async () => {

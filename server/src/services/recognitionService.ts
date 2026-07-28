@@ -5,8 +5,17 @@ import { catalogStore } from "./catalogStore.js";
 import { imageFingerprintService } from "./imageFingerprintService.js";
 import { storageService } from "./storageService.js";
 
-const autoMatchThreshold = Number(process.env.AUTO_MATCH_THRESHOLD || 0.82);
-const candidateMatchThreshold = Number(process.env.CANDIDATE_MATCH_THRESHOLD || 0.60);
+const minimumVisualCandidateThreshold = 0.76;
+const configuredCandidateThreshold = Number(
+  process.env.CANDIDATE_MATCH_THRESHOLD || minimumVisualCandidateThreshold
+);
+const candidateMatchThreshold = Number.isFinite(configuredCandidateThreshold)
+  ? Math.max(minimumVisualCandidateThreshold, configuredCandidateThreshold)
+  : minimumVisualCandidateThreshold;
+const configuredAutoMatchThreshold = Number(process.env.AUTO_MATCH_THRESHOLD || 0.82);
+const autoMatchThreshold = Number.isFinite(configuredAutoMatchThreshold)
+  ? Math.max(candidateMatchThreshold, configuredAutoMatchThreshold)
+  : Math.max(candidateMatchThreshold, 0.82);
 
 export const recognitionService = {
   async create(input: {
