@@ -4,7 +4,7 @@
       <view
         class="image-frame"
         data-url="{{currentImageUrl}}"
-        bindtap="previewImage"
+        bindtap="previewResultImage"
         aria-role="button"
         aria-label="查看本次拍摄大图"
       >
@@ -14,6 +14,7 @@
           mode="aspectFit"
           show-menu-by-longpress="{{true}}"
           data-type="current"
+          bindload="handleImageLoad"
           binderror="handleImageError"
         ></image>
         <view class="image-error" wx:if="{{currentImageFailed}}">图片加载失败</view>
@@ -24,7 +25,7 @@
       <view
         class="image-frame"
         data-url="{{sampleImageUrl}}"
-        bindtap="previewImage"
+        bindtap="previewResultImage"
         aria-role="button"
         aria-label="查看历史样本大图"
       >
@@ -34,6 +35,7 @@
           mode="aspectFit"
           show-menu-by-longpress="{{true}}"
           data-type="sample"
+          bindload="handleImageLoad"
           binderror="handleImageError"
         ></image>
         <view class="image-error" wx:if="{{sampleImageFailed}}">图片加载失败</view>

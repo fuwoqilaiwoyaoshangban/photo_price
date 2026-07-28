@@ -1,5 +1,6 @@
 const app = getApp();
 const { uploadProduct, uploadRecognition, request } = require("../../utils/api");
+const { previewImage, resolveImagePath } = require("../../utils/image");
 
 Page({
   data: {
@@ -69,10 +70,63 @@ Page({
 
     try {
       const data = await request(`/products?storeId=${storeId}&page=1&pageSize=3`);
-      this.setData({ recentItems: data.items || [] });
+      const recentItems = (data.items || []).map((item) => ({
+        ...item,
+        displayImageUrl: item.imageUrl || "",
+        imageFailed: !item.imageUrl
+      }));
+      this.setData({ recentItems });
+      recentItems.forEach((item, index) => {
+        this.resolveRecentImage(item, index);
+      });
     } catch (error) {
       this.setData({ recentItems: [] });
     }
+  },
+
+  async resolveRecentImage(item, index) {
+    if (!item.imageUrl) {
+      return;
+    }
+    try {
+      const displayImageUrl = await resolveImagePath(item.imageUrl);
+      const currentItem = this.data.recentItems[index];
+      if (!currentItem || currentItem.productId !== item.productId) {
+        return;
+      }
+      this.setData({
+        [`recentItems[${index}].displayImageUrl`]: displayImageUrl,
+        [`recentItems[${index}].imageFailed`]: false
+      });
+    } catch (error) {
+      const currentItem = this.data.recentItems[index];
+      if (currentItem && currentItem.productId === item.productId) {
+        this.setData({ [`recentItems[${index}].imageFailed`]: true });
+      }
+    }
+  },
+
+  previewSelectedImage() {
+    previewImage(this.data.selectedImage, [this.data.selectedImage]);
+  },
+
+  previewRecentImage(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    const item = this.data.recentItems[index];
+    if (item) {
+      const imageUrl = item.displayImageUrl || item.imageUrl;
+      previewImage(imageUrl, [imageUrl]);
+    }
+  },
+
+  handleRecentImageLoad(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    this.setData({ [`recentItems[${index}].imageFailed`]: false });
+  },
+
+  handleRecentImageError(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    this.setData({ [`recentItems[${index}].imageFailed`]: true });
   },
 
   lookupFromCamera() {

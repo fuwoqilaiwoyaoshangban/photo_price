@@ -1,4 +1,5 @@
 const { request } = require("../../utils/api");
+const { previewImage, resolveImagePath } = require("../../utils/image");
 const app = getApp();
 
 Page({
@@ -56,15 +57,10 @@ Page({
       confidenceText: `${Math.round((item.confidence || 0) * 100)}%`
     }));
     const needsConfirmation = result.status === "needs_confirmation";
-    const localImageUrl = app.globalData.recognitionImages[result.recognitionId];
+    const recognitionImages = app.globalData.recognitionImages || {};
+    const localImageUrl = recognitionImages[result.recognitionId];
     const currentImageUrl = localImageUrl || result.imageUrl || "";
     const sampleImageUrl = result.matchedImageUrl || "";
-    const currentImageFailed = !currentImageUrl || (
-      currentImageUrl === this.data.currentImageUrl && this.data.currentImageFailed
-    );
-    const sampleImageFailed = !sampleImageUrl || (
-      sampleImageUrl === this.data.sampleImageUrl && this.data.sampleImageFailed
-    );
     const matchLabel = result.topCandidate.matchType === "barcode"
       ? "条码精确匹配"
       : result.topCandidate.matchType === "manual_confirmation"
@@ -81,28 +77,50 @@ Page({
       needsConfirmation,
       currentImageUrl,
       sampleImageUrl,
-      currentImageFailed,
-      sampleImageFailed,
+      currentImageFailed: !currentImageUrl,
+      sampleImageFailed: !sampleImageUrl,
       matchLabel,
       noteText: needsConfirmation ? "确认候选商品后采用此价格" : `上次定价 ${formatTime(result.price.updatedAt)}`
     });
+    this.resolveResultImages(result.recognitionId, currentImageUrl, sampleImageUrl);
   },
 
-  previewImage(event) {
-    const current = event.currentTarget.dataset.url;
-    if (!current) {
-      wx.showToast({ title: "图片暂不可用", icon: "none" });
+  resolveResultImages(recognitionId, currentImageUrl, sampleImageUrl) {
+    this.imageRequestId = recognitionId;
+    this.resolveResultImage("current", currentImageUrl, recognitionId);
+    this.resolveResultImage("sample", sampleImageUrl, recognitionId);
+  },
+
+  async resolveResultImage(type, source, recognitionId) {
+    if (!source) {
       return;
     }
-
-    const urls = [this.data.currentImageUrl, this.data.sampleImageUrl].filter(Boolean);
-    wx.previewImage({
-      current,
-      urls,
-      fail() {
-        wx.showToast({ title: "图片预览失败", icon: "none" });
+    try {
+      const displayUrl = await resolveImagePath(source);
+      if (this.imageRequestId !== recognitionId) {
+        return;
       }
-    });
+      if (type === "current") {
+        this.setData({ currentImageUrl: displayUrl, currentImageFailed: false });
+        return;
+      }
+      this.setData({ sampleImageUrl: displayUrl, sampleImageFailed: false });
+    } catch (error) {
+      // The original URL remains available for preview and a later retry.
+    }
+  },
+
+  previewResultImage(event) {
+    const current = event.currentTarget.dataset.url;
+    const urls = [this.data.currentImageUrl, this.data.sampleImageUrl].filter(Boolean);
+    previewImage(current, urls);
+  },
+
+  handleImageLoad(event) {
+    const type = event.currentTarget.dataset.type;
+    this.setData(type === "current"
+      ? { currentImageFailed: false }
+      : { sampleImageFailed: false });
   },
 
   handleImageError(event) {

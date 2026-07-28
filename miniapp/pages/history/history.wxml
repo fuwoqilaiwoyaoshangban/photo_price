@@ -1,7 +1,24 @@
 <view class="page history-page">
   <block wx:for="{{items}}" wx:key="recognitionId">
     <view class="history-item" bindtap="openResult" data-id="{{item.recognitionId}}">
-      <image class="thumb" src="{{item.thumbnailUrl}}" mode="aspectFill"></image>
+      <view
+        class="thumb-frame"
+        data-index="{{index}}"
+        catchtap="previewHistoryImage"
+        aria-role="button"
+        aria-label="查看查询图片"
+      >
+        <image
+          class="thumb"
+          src="{{item.displayImageUrl}}"
+          mode="aspectFill"
+          show-menu-by-longpress="{{true}}"
+          data-index="{{index}}"
+          bindload="handleHistoryImageLoad"
+          binderror="handleHistoryImageError"
+        ></image>
+        <view class="thumb-error" wx:if="{{item.imageFailed}}">加载失败</view>
+      </view>
       <view class="copy">
         <text class="name">{{item.productName}}</text>
         <text class="detail">¥{{item.price}} · {{item.createdAt}}</text>

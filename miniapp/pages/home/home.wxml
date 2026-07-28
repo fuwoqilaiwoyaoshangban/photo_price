@@ -34,7 +34,16 @@
   </view>
 
   <view class="record-panel" wx:else>
-    <image wx:if="{{selectedImage}}" class="selected-image" src="{{selectedImage}}" mode="aspectFill"></image>
+    <image
+      wx:if="{{selectedImage}}"
+      class="selected-image"
+      src="{{selectedImage}}"
+      mode="aspectFit"
+      show-menu-by-longpress="{{true}}"
+      bindtap="previewSelectedImage"
+      aria-role="button"
+      aria-label="查看待录入商品大图"
+    ></image>
     <view wx:else class="image-placeholder">
       <text>尚未选择商品图片</text>
     </view>
@@ -83,7 +92,24 @@
     </view>
     <block wx:for="{{recentItems}}" wx:key="productId">
       <view class="recent-item">
-        <image class="thumb" src="{{item.imageUrl}}" mode="aspectFill"></image>
+        <view
+          class="recent-thumb-frame"
+          data-index="{{index}}"
+          catchtap="previewRecentImage"
+          aria-role="button"
+          aria-label="查看商品图片"
+        >
+          <image
+            class="recent-thumb"
+            src="{{item.displayImageUrl}}"
+            mode="aspectFill"
+            show-menu-by-longpress="{{true}}"
+            data-index="{{index}}"
+            bindload="handleRecentImageLoad"
+            binderror="handleRecentImageError"
+          ></image>
+          <view class="thumb-error" wx:if="{{item.imageFailed}}">加载失败</view>
+        </view>
         <view class="recent-copy">
           <text class="name">{{item.productName}}</text>
           <text class="price">¥{{item.price}}</text>

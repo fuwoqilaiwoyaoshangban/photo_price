@@ -1,5 +1,6 @@
 const app = getApp();
 const { request } = require("../../utils/api");
+const { previewImage, resolveImagePath } = require("../../utils/image");
 
 Page({
   data: {
@@ -18,10 +19,59 @@ Page({
         return;
       }
       const data = await request(`/recognitions/history?storeId=${storeId}&page=1&pageSize=20`);
-      this.setData({ items: data.items || [] });
+      const items = (data.items || []).map((item) => ({
+        ...item,
+        displayImageUrl: item.thumbnailUrl || "",
+        imageFailed: !item.thumbnailUrl
+      }));
+      this.setData({ items });
+      items.forEach((item, index) => {
+        this.resolveHistoryImage(item, index);
+      });
     } catch (error) {
       this.setData({ items: [] });
     }
+  },
+
+  async resolveHistoryImage(item, index) {
+    if (!item.thumbnailUrl) {
+      return;
+    }
+    try {
+      const displayImageUrl = await resolveImagePath(item.thumbnailUrl);
+      const currentItem = this.data.items[index];
+      if (!currentItem || currentItem.recognitionId !== item.recognitionId) {
+        return;
+      }
+      this.setData({
+        [`items[${index}].displayImageUrl`]: displayImageUrl,
+        [`items[${index}].imageFailed`]: false
+      });
+    } catch (error) {
+      const currentItem = this.data.items[index];
+      if (currentItem && currentItem.recognitionId === item.recognitionId) {
+        this.setData({ [`items[${index}].imageFailed`]: true });
+      }
+    }
+  },
+
+  previewHistoryImage(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    const item = this.data.items[index];
+    if (item) {
+      const imageUrl = item.displayImageUrl || item.thumbnailUrl;
+      previewImage(imageUrl, [imageUrl]);
+    }
+  },
+
+  handleHistoryImageLoad(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    this.setData({ [`items[${index}].imageFailed`]: false });
+  },
+
+  handleHistoryImageError(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    this.setData({ [`items[${index}].imageFailed`]: true });
   },
 
   openResult(event) {
