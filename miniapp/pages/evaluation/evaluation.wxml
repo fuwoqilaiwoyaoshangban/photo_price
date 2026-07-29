@@ -1,0 +1,108 @@
+<view class="page evaluation-page">
+  <view class="page-head">
+    <view>
+      <text class="page-title">识别评测</text>
+      <text class="store-name">{{storeId}}</text>
+    </view>
+    <text class="sample-total">{{stats.labeled}}/{{stats.total}} 已标注</text>
+  </view>
+
+  <view class="stats-band">
+    <view class="stat-item">
+      <text class="stat-value">{{stats.top1AccuracyText}}</text>
+      <text class="stat-label">首选准确率</text>
+    </view>
+    <view class="stat-item">
+      <text class="stat-value">{{stats.unknownRejectionText}}</text>
+      <text class="stat-label">陌生商品拒识</text>
+    </view>
+    <view class="stat-item">
+      <text class="stat-value">{{stats.decisionAccuracyText}}</text>
+      <text class="stat-label">最终决策</text>
+    </view>
+  </view>
+
+  <view class="capture-section" wx:if="{{!result}}">
+    <image
+      wx:if="{{selectedImage}}"
+      class="capture-preview"
+      src="{{selectedImage}}"
+      mode="aspectFit"
+      bindtap="previewSelectedImage"
+      show-menu-by-longpress="{{true}}"
+    ></image>
+    <view class="capture-placeholder" wx:else></view>
+
+    <view class="capture-actions">
+      <button class="secondary-button compact-action" bindtap="captureImage" disabled="{{evaluating}}">拍照</button>
+      <button class="secondary-button compact-action" bindtap="chooseFromAlbum" disabled="{{evaluating}}">相册</button>
+      <button class="secondary-button compact-action" bindtap="cropSelectedImage" disabled="{{!selectedImage || evaluating}}">裁剪目标</button>
+    </view>
+    <text class="crop-status" wx:if="{{cropApplied}}">已裁剪</text>
+    <button class="primary-button" bindtap="runEvaluation" loading="{{evaluating}}" disabled="{{!selectedImage || evaluating}}">开始评测</button>
+  </view>
+
+  <view class="result-section" wx:if="{{result}}">
+    <view class="decision-band">
+      <text class="decision-text">{{outcomeText}}</text>
+      <text class="decision-score">{{confidenceText}}</text>
+    </view>
+
+    <view class="image-compare">
+      <view class="image-column">
+        <image
+          class="result-image"
+          src="{{selectedImage}}"
+          mode="aspectFit"
+          data-url="{{selectedImage}}"
+          bindtap="previewResultImage"
+        ></image>
+        <text>评测照片</text>
+      </view>
+      <view class="image-column">
+        <image
+          class="result-image"
+          src="{{sampleImageUrl}}"
+          mode="aspectFit"
+          data-url="{{sampleImageUrl}}"
+          bindtap="previewResultImage"
+        ></image>
+        <text>首选样本</text>
+      </view>
+    </view>
+
+    <view class="prediction-row">
+      <text class="prediction-name">{{result.topCandidate.name}}</text>
+      <text class="prediction-confidence">{{confidenceText}}</text>
+    </view>
+
+    <view class="candidate-list">
+      <block wx:for="{{candidates}}" wx:key="productId">
+        <view class="candidate-row">
+          <text>{{index + 1}}. {{item.name}}</text>
+          <text>{{item.confidenceText}}</text>
+        </view>
+      </block>
+    </view>
+
+    <view class="label-actions" wx:if="{{!labeled}}">
+      <button class="primary-button" bindtap="markCorrect" loading="{{labeling}}" disabled="{{labeling}}">首选商品正确</button>
+      <picker mode="selector" range="{{productNames}}" bindchange="onProductChange">
+        <view class="product-picker">{{selectedProductName || '选择照片中的正确商品'}}</view>
+      </picker>
+      <button class="secondary-button" bindtap="markSelectedProduct" disabled="{{labeling || selectedProductIndex === -1}}">标记为所选商品</button>
+      <button class="secondary-button" bindtap="markUnknown" disabled="{{labeling}}">照片中是未录入商品</button>
+      <button class="unclear-button" bindtap="markUnclear" disabled="{{labeling}}">照片不可用</button>
+    </view>
+
+    <view class="labeled-state" wx:else>
+      <text>{{labelText}}</text>
+      <button class="primary-button" bindtap="nextEvaluation">继续拍摄</button>
+      <button class="secondary-button" bindtap="editLabel">修改标注</button>
+    </view>
+  </view>
+
+  <view class="status" wx:if="{{message}}">
+    <text>{{message}}</text>
+  </view>
+</view>

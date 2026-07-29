@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { nanoid } from "nanoid";
 import type {
+  CatalogFeedback,
   CatalogImage,
   CatalogProduct,
   ImageFingerprint,
@@ -221,6 +222,34 @@ export const mysqlCatalogStore: CatalogStore = {
       prisma.recognition.count({ where })
     ]);
     return { items: records.map(toStoredRecognition), total };
+  },
+
+  async listEvaluationRecords(storeId, page, pageSize) {
+    const records = await prisma.recognition.findMany({
+      where: { storeId, status: "needs_confirmation" },
+      include: { feedback: { orderBy: { createdAt: "asc" } } },
+      orderBy: { createdAt: "desc" }
+    });
+    const evaluations = records.filter(
+      (record) => (record.result as unknown as RecognitionResult).evaluationMode === true
+    );
+    const pageRecords = evaluations.slice((page - 1) * pageSize, page * pageSize);
+
+    return {
+      items: pageRecords.map((record) => ({
+        record: toStoredRecognition(record),
+        feedback: record.feedback.map((item) => ({
+          feedbackId: item.id,
+          recognitionId: item.recognitionId,
+          userId: item.userId || undefined,
+          type: item.type as CatalogFeedback["type"],
+          selectedProductId: item.selectedProductId || undefined,
+          comment: item.comment || undefined,
+          createdAt: item.createdAt.toISOString()
+        }))
+      })),
+      total: evaluations.length
+    };
   },
 
   async saveFeedback(recognitionId, payload) {

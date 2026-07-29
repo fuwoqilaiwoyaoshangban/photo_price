@@ -28,6 +28,8 @@ export const recognitionService = {
     storeId?: string;
     userId?: string;
     source: "camera" | "album";
+    evaluationMode?: boolean;
+    cropApplied?: boolean;
   }): Promise<RecognitionResult> {
     const { storeId, userId } = assertContext(input.storeId, input.userId);
     const fingerprint = await imageFingerprintService.create(input.file.buffer);
@@ -37,19 +39,44 @@ export const recognitionService = {
       (match) => match.matchType === "barcode" || match.confidence >= candidateMatchThreshold
     );
 
+    if (input.evaluationMode) {
+      if (!matches.length) {
+        throw new AppError(409, "EVALUATION_CATALOG_EMPTY", "请先录入至少一个商品再开始识别评测");
+      }
+
+      const storedImage = await storageService.saveImage(input.file, "evaluation");
+      const predictedStatus = eligibleMatches.length
+        ? recognitionStatus(eligibleMatches)
+        : null;
+      const evaluationOutcome = !predictedStatus
+        ? "not_found"
+        : predictedStatus === "completed"
+          ? "auto_match"
+          : "needs_confirmation";
+      const result = createResult(
+        storedImage.id,
+        storedImage.url,
+        matches[0],
+        matches,
+        "needs_confirmation",
+        undefined,
+        {
+          evaluationMode: true,
+          evaluationOutcome,
+          cropApplied: Boolean(input.cropApplied)
+        }
+      );
+      await catalogStore.saveRecognition(storeId, userId, result, fingerprint, input.source);
+      return result;
+    }
+
     if (!eligibleMatches.length) {
       throw new AppError(404, "PRODUCT_NOT_FOUND", "没有找到历史定价，请先录入商品价格");
     }
 
     const storedImage = await storageService.saveImage(input.file);
     const topMatch = eligibleMatches[0];
-    const runnerUp = eligibleMatches[1];
-    const hasClearLead = !runnerUp || topMatch.confidence - runnerUp.confidence >= autoMatchMargin;
-    const status =
-      topMatch.matchType === "barcode" ||
-      (topMatch.confidence >= autoMatchThreshold && hasClearLead)
-        ? "completed"
-        : "needs_confirmation";
+    const status = recognitionStatus(eligibleMatches);
     const result = createResult(
       storedImage.id,
       storedImage.url,
@@ -71,6 +98,9 @@ export const recognitionService = {
     const record = await catalogStore.findRecognition(input.recognitionId);
     if (!record || record.storeId !== input.storeId) {
       throw new AppError(404, "RECOGNITION_NOT_FOUND", "识别记录不存在或不属于当前店铺");
+    }
+    if (record.result.evaluationMode) {
+      throw new AppError(400, "EVALUATION_CONFIRM_FORBIDDEN", "评测记录只能标注，不能加入商品样本");
     }
 
     const product = await catalogStore.findProduct(input.storeId, input.productId);
@@ -136,9 +166,95 @@ export const recognitionService = {
   },
 
   async feedback(recognitionId: string, payload: RecognitionFeedback) {
+    const record = await catalogStore.findRecognition(recognitionId);
+    if (!record) {
+      throw new AppError(404, "RECOGNITION_NOT_FOUND", "识别记录不存在");
+    }
+
+    const isEvaluationFeedback = [
+      "evaluation_correct",
+      "evaluation_wrong",
+      "evaluation_unknown"
+    ].includes(payload.type);
+    if (isEvaluationFeedback && !record.result.evaluationMode) {
+      throw new AppError(400, "NOT_EVALUATION_RECORD", "该识别记录不是评测记录");
+    }
+    if (payload.type === "evaluation_wrong") {
+      if (!payload.selectedProductId) {
+        throw new AppError(400, "EXPECTED_PRODUCT_REQUIRED", "请选择照片中的正确商品");
+      }
+      const product = await catalogStore.findProduct(record.storeId, payload.selectedProductId);
+      if (!product) {
+        throw new AppError(404, "PRODUCT_NOT_FOUND", "正确商品不存在或不属于当前店铺");
+      }
+    }
+    if (payload.type === "evaluation_correct") {
+      if (!payload.selectedProductId) {
+        throw new AppError(400, "EXPECTED_PRODUCT_REQUIRED", "首选正确标注必须包含首选商品");
+      }
+      if (payload.selectedProductId !== record.result.topCandidate.productId) {
+        throw new AppError(400, "PREDICTED_PRODUCT_MISMATCH", "首选正确标注必须对应当前首选商品");
+      }
+    }
+    if (
+      payload.type === "evaluation_wrong" &&
+      payload.selectedProductId === record.result.topCandidate.productId
+    ) {
+      throw new AppError(400, "USE_CORRECT_LABEL", "实际商品与首选一致时请标记首选商品正确");
+    }
+
     await catalogStore.saveFeedback(recognitionId, payload);
+  },
+
+  async evaluations(input: { storeId: string; page: number; pageSize: number }) {
+    const records = await catalogStore.listEvaluationRecords(input.storeId, 1, 10000);
+    const items = records.items.map(({ record, feedback }) => {
+      const latestLabel = feedback
+        .filter((item) => [
+          "evaluation_correct",
+          "evaluation_wrong",
+          "evaluation_unknown",
+          "unclear_image"
+        ].includes(item.type))
+        .at(-1);
+      const result = record.result;
+      return {
+        recognitionId: result.recognitionId,
+        imageUrl: result.imageUrl,
+        matchedImageUrl: result.matchedImageUrl,
+        predictedProductId: result.topCandidate.productId,
+        predictedProductName: result.topCandidate.name,
+        confidence: result.topCandidate.confidence,
+        outcome: result.evaluationOutcome,
+        cropApplied: Boolean(result.cropApplied),
+        candidates: result.candidates,
+        label: latestLabel?.type || null,
+        expectedProductId: latestLabel?.selectedProductId || null,
+        createdAt: result.createdAt
+      };
+    });
+    const summary = summarizeEvaluations(items);
+    const start = (input.page - 1) * input.pageSize;
+
+    return {
+      items: items.slice(start, start + input.pageSize),
+      summary,
+      page: input.page,
+      pageSize: input.pageSize,
+      total: items.length
+    };
   }
 };
+
+function recognitionStatus(matches: Match[]): "needs_confirmation" | "completed" {
+  const topMatch = matches[0];
+  const runnerUp = matches[1];
+  const hasClearLead = !runnerUp || topMatch.confidence - runnerUp.confidence >= autoMatchMargin;
+  return topMatch.matchType === "barcode" ||
+    (topMatch.confidence >= autoMatchThreshold && hasClearLead)
+    ? "completed"
+    : "needs_confirmation";
+}
 
 function assertContext(storeId?: string, userId?: string) {
   if (!storeId) {
@@ -156,7 +272,11 @@ function createResult(
   topMatch: Match,
   matches: Match[],
   status: "needs_confirmation" | "completed",
-  createdAt = new Date().toISOString()
+  createdAt = new Date().toISOString(),
+  metadata: Pick<
+    RecognitionResult,
+    "evaluationMode" | "evaluationOutcome" | "cropApplied"
+  > = {}
 ): RecognitionResult {
   const topProduct = topMatch.product;
   const latestPrice = topProduct.prices[topProduct.prices.length - 1];
@@ -194,7 +314,79 @@ function createResult(
       }
     ],
     candidates: matches.map(toCandidate),
+    ...metadata,
     createdAt
+  };
+}
+
+function summarizeEvaluations(items: Array<{
+  outcome?: RecognitionResult["evaluationOutcome"];
+  label: string | null;
+}>) {
+  let decisionCorrect = 0;
+  let decisionWrong = 0;
+  let existingProductTests = 0;
+  let top1Correct = 0;
+  let unknownTests = 0;
+  let unknownRejected = 0;
+  let unclear = 0;
+  let labeled = 0;
+
+  for (const item of items) {
+    if (!item.label) {
+      continue;
+    }
+    labeled += 1;
+    if (item.label === "unclear_image") {
+      unclear += 1;
+      continue;
+    }
+    if (item.label === "evaluation_correct") {
+      existingProductTests += 1;
+      top1Correct += 1;
+      if (item.outcome === "not_found") {
+        decisionWrong += 1;
+      } else {
+        decisionCorrect += 1;
+      }
+      continue;
+    }
+    if (item.label === "evaluation_wrong") {
+      existingProductTests += 1;
+      decisionWrong += 1;
+      continue;
+    }
+    if (item.label === "evaluation_unknown") {
+      unknownTests += 1;
+      if (item.outcome === "not_found") {
+        unknownRejected += 1;
+        decisionCorrect += 1;
+      } else {
+        decisionWrong += 1;
+      }
+    }
+  }
+
+  const judged = decisionCorrect + decisionWrong;
+  return {
+    total: items.length,
+    labeled,
+    unlabeled: items.length - labeled,
+    unclear,
+    decisionCorrect,
+    decisionWrong,
+    decisionAccuracy: judged ? Number((decisionCorrect / judged).toFixed(4)) : null,
+    existingProductTests,
+    top1Correct,
+    top1Wrong: existingProductTests - top1Correct,
+    top1Accuracy: existingProductTests
+      ? Number((top1Correct / existingProductTests).toFixed(4))
+      : null,
+    unknownTests,
+    unknownRejected,
+    unknownRejectionRate: unknownTests
+      ? Number((unknownRejected / unknownTests).toFixed(4))
+      : null
   };
 }
 

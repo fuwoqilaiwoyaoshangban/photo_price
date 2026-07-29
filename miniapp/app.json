@@ -2,7 +2,8 @@
   "pages": [
     "pages/home/home",
     "pages/result/result",
-    "pages/history/history"
+    "pages/history/history",
+    "pages/evaluation/evaluation"
   ],
   "window": {
     "navigationBarTitleText": "店铺查价",

@@ -24,11 +24,13 @@ function upload(filePath, path, formData) {
   });
 }
 
-function uploadRecognition(filePath, source, userId, storeId) {
+function uploadRecognition(filePath, source, userId, storeId, options = {}) {
   return upload(filePath, "/recognitions", {
     source,
     userId,
-    storeId
+    storeId,
+    evaluationMode: options.evaluationMode ? "true" : "false",
+    cropApplied: options.cropApplied ? "true" : "false"
   });
 }
 

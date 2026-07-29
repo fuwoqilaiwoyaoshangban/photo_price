@@ -10,7 +10,14 @@ const historyQuerySchema = z.object({
 
 const feedbackSchema = z.object({
   userId: z.string().optional(),
-  type: z.enum(["wrong_product", "wrong_price", "unclear_image"]).default("wrong_product"),
+  type: z.enum([
+    "wrong_product",
+    "wrong_price",
+    "unclear_image",
+    "evaluation_correct",
+    "evaluation_wrong",
+    "evaluation_unknown"
+  ]).default("wrong_product"),
   selectedProductId: z.string().optional(),
   comment: z.string().max(500).optional()
 });
@@ -35,7 +42,9 @@ export async function createRecognition(req: Request, res: Response, next: NextF
       file: req.file,
       storeId,
       userId,
-      source
+      source,
+      evaluationMode: req.body.evaluationMode === "true",
+      cropApplied: req.body.cropApplied === "true"
     });
 
     res.status(201).json(result);
@@ -75,6 +84,16 @@ export async function getRecognitionHistory(req: Request, res: Response, next: N
   try {
     const query = historyQuerySchema.parse(req.query);
     const result = await recognitionService.history(query);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getRecognitionEvaluations(req: Request, res: Response, next: NextFunction) {
+  try {
+    const query = historyQuerySchema.parse(req.query);
+    const result = await recognitionService.evaluations(query);
     res.json(result);
   } catch (error) {
     next(error);

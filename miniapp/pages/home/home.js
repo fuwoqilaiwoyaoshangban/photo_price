@@ -299,6 +299,12 @@ Page({
     if (this.ensureStore()) {
       wx.navigateTo({ url: "/pages/history/history" });
     }
+  },
+
+  goEvaluation() {
+    if (this.ensureStore()) {
+      wx.navigateTo({ url: "/pages/evaluation/evaluation" });
+    }
   }
 });
 

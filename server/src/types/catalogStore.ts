@@ -2,6 +2,7 @@ import type {
   CatalogImage,
   CatalogProduct,
   ImageFingerprint,
+  StoredEvaluation,
   StoredRecognition
 } from "./catalog.js";
 import type { RecognitionFeedback, RecognitionResult } from "./recognition.js";
@@ -51,6 +52,10 @@ export interface CatalogStore {
   addProductImage(storeId: string, productId: string, image: CatalogImage): Promise<void>;
   listRecognitions(storeId: string, page: number, pageSize: number): Promise<{
     items: StoredRecognition[];
+    total: number;
+  }>;
+  listEvaluationRecords(storeId: string, page: number, pageSize: number): Promise<{
+    items: StoredEvaluation[];
     total: number;
   }>;
   saveFeedback(recognitionId: string, payload: RecognitionFeedback): Promise<void>;

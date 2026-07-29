@@ -185,6 +185,24 @@ export const jsonCatalogStore: CatalogStore = {
     };
   },
 
+  async listEvaluationRecords(storeId: string, page: number, pageSize: number) {
+    const state = await snapshot();
+    const records = state.recognitions
+      .filter((item) => item.storeId === storeId && item.result.evaluationMode)
+      .sort((left, right) => right.result.createdAt.localeCompare(left.result.createdAt));
+    const pageRecords = records.slice((page - 1) * pageSize, page * pageSize);
+
+    return {
+      items: pageRecords.map((record) => ({
+        record,
+        feedback: state.feedback.filter(
+          (item) => item.recognitionId === record.result.recognitionId
+        )
+      })),
+      total: records.length
+    };
+  },
+
   async saveFeedback(recognitionId, payload) {
     await mutate((state) => {
       state.feedback.push({

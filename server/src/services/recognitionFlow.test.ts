@@ -32,6 +32,60 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
       source: "camera"
     });
 
+    const unknownEvaluation = await recognitionService.create({
+      file: toUpload(unrelatedPhoto, "evaluation-unknown.jpg"),
+      storeId: "STORE_FLOW_TEST",
+      userId: "clerk_evaluator",
+      source: "camera",
+      evaluationMode: true,
+      cropApplied: false
+    });
+    assert.equal(unknownEvaluation.status, "needs_confirmation");
+    assert.equal(unknownEvaluation.evaluationMode, true);
+    assert.equal(unknownEvaluation.evaluationOutcome, "not_found");
+    assert.equal(unknownEvaluation.candidates.length, 1);
+    await recognitionService.feedback(unknownEvaluation.recognitionId, {
+      userId: "clerk_evaluator",
+      type: "evaluation_unknown"
+    });
+
+    const knownEvaluation = await recognitionService.create({
+      file: toUpload(changedBackgroundPhoto, "evaluation-known.jpg"),
+      storeId: "STORE_FLOW_TEST",
+      userId: "clerk_evaluator",
+      source: "camera",
+      evaluationMode: true,
+      cropApplied: true
+    });
+    assert.equal(knownEvaluation.evaluationOutcome, "needs_confirmation");
+    assert.equal(knownEvaluation.cropApplied, true);
+    assert.equal(knownEvaluation.topCandidate.productId, product.productId);
+    await assert.rejects(
+      () => recognitionService.confirm({
+        recognitionId: knownEvaluation.recognitionId,
+        storeId: "STORE_FLOW_TEST",
+        userId: "clerk_evaluator",
+        productId: product.productId
+      }),
+      (error: unknown) => (error as { code?: string }).code === "EVALUATION_CONFIRM_FORBIDDEN"
+    );
+    await recognitionService.feedback(knownEvaluation.recognitionId, {
+      userId: "clerk_evaluator",
+      type: "evaluation_correct",
+      selectedProductId: product.productId
+    });
+
+    const evaluations = await recognitionService.evaluations({
+      storeId: "STORE_FLOW_TEST",
+      page: 1,
+      pageSize: 20
+    });
+    assert.equal(evaluations.total, 2);
+    assert.equal(evaluations.summary.labeled, 2);
+    assert.equal(evaluations.summary.top1Accuracy, 1);
+    assert.equal(evaluations.summary.unknownRejectionRate, 1);
+    assert.equal(evaluations.summary.decisionAccuracy, 1);
+
     await assert.rejects(
       () => recognitionService.create({
         file: toUpload(unrelatedPhoto, "unrelated.jpg"),
@@ -95,6 +149,13 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
     });
     assert.equal(duplicateSample.imageAdded, false);
     assert.equal(duplicateSample.sampleCount, 3);
+
+    const history = await recognitionService.history({
+      storeId: "STORE_FLOW_TEST",
+      page: 1,
+      pageSize: 20
+    });
+    assert.equal(history.total, 2);
 
     await assert.rejects(
       () => productService.addImage({

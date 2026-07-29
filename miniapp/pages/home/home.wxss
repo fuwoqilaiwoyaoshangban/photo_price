@@ -201,6 +201,18 @@
   font-size: 26rpx;
 }
 
+.evaluation-button {
+  height: 72rpx;
+  margin-top: 4rpx;
+  background: transparent;
+  color: #475467;
+  font-size: 25rpx;
+}
+
+.evaluation-button::after {
+  border-color: #d0d5dd;
+}
+
 .form-field {
   display: flex;
   flex-direction: column;

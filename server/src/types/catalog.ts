@@ -47,10 +47,21 @@ export type CatalogFeedback = {
   feedbackId: string;
   recognitionId: string;
   userId?: string;
-  type: "wrong_product" | "wrong_price" | "unclear_image";
+  type:
+    | "wrong_product"
+    | "wrong_price"
+    | "unclear_image"
+    | "evaluation_correct"
+    | "evaluation_wrong"
+    | "evaluation_unknown";
   selectedProductId?: string;
   comment?: string;
   createdAt: string;
+};
+
+export type StoredEvaluation = {
+  record: StoredRecognition;
+  feedback: CatalogFeedback[];
 };
 
 export type CatalogState = {

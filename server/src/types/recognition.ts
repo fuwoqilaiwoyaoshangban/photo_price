@@ -41,12 +41,21 @@ export type RecognitionResult = {
   }>;
   sources: PriceSource[];
   candidates: ProductCandidate[];
+  evaluationMode?: boolean;
+  evaluationOutcome?: "auto_match" | "needs_confirmation" | "not_found";
+  cropApplied?: boolean;
   createdAt: string;
 };
 
 export type RecognitionFeedback = {
   userId?: string;
-  type: "wrong_product" | "wrong_price" | "unclear_image";
+  type:
+    | "wrong_product"
+    | "wrong_price"
+    | "unclear_image"
+    | "evaluation_correct"
+    | "evaluation_wrong"
+    | "evaluation_unknown";
   selectedProductId?: string;
   comment?: string;
 };
