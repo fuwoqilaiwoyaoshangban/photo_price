@@ -1,9 +1,17 @@
 import "dotenv/config";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { nanoid } from "nanoid";
+import { catalogDataFile } from "../config/paths.js";
 import { prisma } from "../services/prismaClient.js";
+import type {
+  CatalogFeedback,
+  CatalogProduct,
+  CatalogState,
+  StoredRecognition
+} from "../types/catalog.js";
+import type { RecognitionResult } from "../types/recognition.js";
 
 type MergeOptions = {
   sourceId: string;
@@ -21,6 +29,19 @@ const productInclude = {
 
 async function main() {
   const options = parseOptions(process.argv.slice(2));
+  const provider = process.env.DATA_PROVIDER ||
+    (process.env.NODE_ENV === "production" ? "mysql" : "json");
+  if (provider === "json") {
+    await mergeJsonProducts(options);
+    return;
+  }
+  if (provider !== "mysql") {
+    throw new Error(`Unsupported DATA_PROVIDER: ${provider}`);
+  }
+  await mergeMysqlProducts(options);
+}
+
+async function mergeMysqlProducts(options: MergeOptions) {
   const [source, target] = await Promise.all([
     prisma.product.findUnique({ where: { id: options.sourceId }, include: productInclude }),
     prisma.product.findUnique({ where: { id: options.targetId }, include: productInclude })
@@ -187,6 +208,194 @@ async function main() {
     currentPrice: merged?.prices.at(-1)?.price.toNumber(),
     backupPath
   }, null, 2));
+}
+
+async function mergeJsonProducts(options: MergeOptions) {
+  const state = await readCatalogState();
+  const source = state.products.find((product) => product.productId === options.sourceId);
+  const target = state.products.find((product) => product.productId === options.targetId);
+  if (!source) {
+    throw new Error(`Source product ${options.sourceId} does not exist`);
+  }
+  if (!target) {
+    throw new Error(`Target product ${options.targetId} does not exist`);
+  }
+  if (source.productId === target.productId) {
+    throw new Error("Source and target products must be different");
+  }
+  if (source.storeId !== target.storeId) {
+    throw new Error("Source and target products must belong to the same store");
+  }
+
+  const relatedRecognitions = state.recognitions.filter((recognition) =>
+    recognition.storeId === target.storeId && (
+      containsProductId(recognition.result, source.productId) ||
+      containsProductId(recognition.result, target.productId)
+    )
+  );
+  const relatedRecognitionIds = new Set(
+    relatedRecognitions.map((recognition) => recognition.result.recognitionId)
+  );
+  const relatedFeedback = state.feedback.filter((feedback) =>
+    relatedRecognitionIds.has(feedback.recognitionId) ||
+    feedback.selectedProductId === source.productId ||
+    feedback.selectedProductId === target.productId
+  );
+  const recognitionsToNormalize = state.recognitions.filter((recognition) =>
+    containsProductId(recognition.result, source.productId)
+  );
+  const feedbackToNormalize = state.feedback.filter(
+    (feedback) => feedback.selectedProductId === source.productId
+  );
+  const storeProductCount = state.products.filter(
+    (product) => product.storeId === target.storeId
+  ).length;
+  const backupPath = await writeBackup(options.backupDir, {
+    createdAt: new Date().toISOString(),
+    provider: "json",
+    catalogDataFile,
+    operation: {
+      sourceId: source.productId,
+      targetId: target.productId,
+      canonicalName: options.name,
+      finalPrice: options.price
+    },
+    products: { source, target },
+    relatedRecognitions,
+    relatedFeedback
+  });
+  const projected = {
+    storeProductCount: storeProductCount - 1,
+    targetImageCount: target.images.length + source.images.length,
+    targetPriceCount: target.prices.length + source.prices.length + 1,
+    finalPrice: options.price
+  };
+  const dryRun = {
+    mode: options.execute ? "execute" : "dry-run",
+    provider: "json",
+    backupPath,
+    storeId: target.storeId,
+    source: summarizeCatalogProduct(source),
+    target: summarizeCatalogProduct(target),
+    affected: {
+      imagesToMove: source.images.length,
+      pricesToMove: source.prices.length,
+      recognitionResultsToNormalize: recognitionsToNormalize.length,
+      feedbackRowsToNormalize: feedbackToNormalize.length
+    },
+    projected
+  };
+
+  console.log(JSON.stringify(dryRun, null, 2));
+  if (!options.execute) {
+    console.log("Dry run only. Stop the API, then re-run with --execute to commit the merge.");
+    return;
+  }
+
+  const next = structuredClone(state);
+  const nextSource = next.products.find((product) => product.productId === options.sourceId);
+  const nextTarget = next.products.find((product) => product.productId === options.targetId);
+  if (!nextSource || !nextTarget) {
+    throw new Error("Products disappeared while preparing the JSON merge");
+  }
+  const now = new Date().toISOString();
+  nextTarget.name = options.name;
+  nextTarget.barcode = nextTarget.barcode || nextSource.barcode;
+  nextTarget.images.push(...nextSource.images);
+  nextTarget.prices.push(...nextSource.prices, {
+    priceId: `price_${nanoid(12)}`,
+    createdByUserId: nextTarget.createdByUserId,
+    value: options.price,
+    currency: "CNY",
+    createdAt: now
+  });
+  nextTarget.updatedAt = now;
+  next.products = next.products.filter((product) => product.productId !== nextSource.productId);
+  normalizeJsonRecognitions(next.recognitions, nextSource.productId, nextTarget.productId, options.name);
+  normalizeJsonFeedback(next.feedback, nextSource.productId, nextTarget.productId);
+
+  const merged = next.products.find((product) => product.productId === nextTarget.productId);
+  if (
+    !merged ||
+    next.products.some((product) => product.productId === nextSource.productId) ||
+    merged.images.length !== projected.targetImageCount ||
+    merged.prices.at(-1)?.value !== options.price ||
+    containsProductId(next.recognitions, nextSource.productId) ||
+    containsProductId(next.feedback, nextSource.productId)
+  ) {
+    throw new Error("Merge verification failed; the catalog file was not changed");
+  }
+
+  await persistCatalogState(next);
+  console.log(JSON.stringify({
+    merged: true,
+    provider: "json",
+    sourceId: source.productId,
+    target: summarizeCatalogProduct(merged),
+    currentPrice: merged.prices.at(-1)?.value,
+    backupPath
+  }, null, 2));
+}
+
+async function readCatalogState(): Promise<CatalogState> {
+  const raw = await readFile(catalogDataFile, "utf8");
+  const value = JSON.parse(raw) as Partial<CatalogState>;
+  return {
+    version: 1,
+    products: Array.isArray(value.products) ? value.products : [],
+    recognitions: Array.isArray(value.recognitions) ? value.recognitions : [],
+    feedback: Array.isArray(value.feedback) ? value.feedback : []
+  };
+}
+
+async function persistCatalogState(state: CatalogState) {
+  await mkdir(path.dirname(catalogDataFile), { recursive: true });
+  const temporaryPath = `${catalogDataFile}.${process.pid}.${nanoid(8)}.tmp`;
+  try {
+    await writeFile(temporaryPath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+    await rename(temporaryPath, catalogDataFile);
+  } finally {
+    await unlink(temporaryPath).catch(() => undefined);
+  }
+}
+
+function normalizeJsonRecognitions(
+  recognitions: StoredRecognition[],
+  sourceId: string,
+  targetId: string,
+  canonicalName: string
+) {
+  for (const recognition of recognitions) {
+    if (!containsProductId(recognition.result, sourceId)) {
+      continue;
+    }
+    recognition.result = normalizeRecognitionResult(
+      recognition.result,
+      sourceId,
+      targetId,
+      canonicalName
+    ) as RecognitionResult;
+  }
+}
+
+function normalizeJsonFeedback(feedback: CatalogFeedback[], sourceId: string, targetId: string) {
+  for (const item of feedback) {
+    if (item.selectedProductId === sourceId) {
+      item.selectedProductId = targetId;
+    }
+  }
+}
+
+function summarizeCatalogProduct(product: CatalogProduct) {
+  return {
+    id: product.productId,
+    name: product.name,
+    barcode: product.barcode || null,
+    imageCount: product.images.length,
+    priceCount: product.prices.length,
+    currentPrice: product.prices.at(-1)?.value ?? null,
+    currentPriceAt: product.prices.at(-1)?.createdAt ?? null
+  };
 }
 
 function parseOptions(args: string[]): MergeOptions {
