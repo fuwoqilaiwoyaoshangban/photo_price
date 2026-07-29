@@ -12,7 +12,8 @@
     "prisma:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
-    "migrate:local-data": "tsx src/scripts/migrateLocalData.ts"
+    "migrate:local-data": "tsx src/scripts/migrateLocalData.ts",
+    "products:merge": "tsx src/scripts/mergeProducts.ts"
   },
   "dependencies": {
     "@zxing/library": "^0.21.3",
