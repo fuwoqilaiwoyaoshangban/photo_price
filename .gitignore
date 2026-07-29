@@ -5,4 +5,5 @@ uploads/
 server/data/*.json
 *.log
 deploy/
+backups/
 .DS_Store
