@@ -1,4 +1,5 @@
 const { API_BASE_URL } = require("./config");
+const REQUEST_TIMEOUT = 45000;
 
 function upload(filePath, path, formData) {
   return new Promise((resolve, reject) => {
@@ -7,6 +8,7 @@ function upload(filePath, path, formData) {
       filePath,
       name: "image",
       formData,
+      timeout: REQUEST_TIMEOUT,
       success(res) {
         try {
           const data = JSON.parse(res.data);
@@ -19,7 +21,9 @@ function upload(filePath, path, formData) {
           reject(error);
         }
       },
-      fail: reject
+      fail(error) {
+        reject(toNetworkError(error, "图片上传失败，请检查网络后重试。"));
+      }
     });
   });
 }
@@ -58,6 +62,7 @@ function request(path, options = {}) {
       url: `${API_BASE_URL}${path}`,
       method: options.method || "GET",
       data: options.data || {},
+      timeout: REQUEST_TIMEOUT,
       success(res) {
         if (res.statusCode >= 400) {
           reject(res.data);
@@ -65,9 +70,30 @@ function request(path, options = {}) {
         }
         resolve(res.data);
       },
-      fail: reject
+      fail(error) {
+        reject(toNetworkError(error, "请求失败，请检查网络后重试。"));
+      }
     });
   });
+}
+
+function toNetworkError(error, fallback) {
+  const detail = error && error.errMsg ? error.errMsg : "";
+  let message = fallback;
+  if (/timeout/i.test(detail)) {
+    message = "请求超时，请检查手机网络后重试。";
+  } else if (/domain list|url not in domain/i.test(detail)) {
+    message = "接口域名未通过微信校验，请检查小程序合法域名配置。";
+  } else if (/ssl|certificate/i.test(detail)) {
+    message = "接口 HTTPS 证书校验失败，请检查服务器证书。";
+  }
+  return {
+    error: {
+      code: "NETWORK_ERROR",
+      message
+    },
+    cause: error
+  };
 }
 
 module.exports = {

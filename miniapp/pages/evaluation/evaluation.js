@@ -70,13 +70,22 @@ Page({
       wx.showToast({ title: "请先录入商品", icon: "none" });
       return;
     }
+    this.setData({ message: source === "album" ? "正在打开相册..." : "正在打开相机..." });
     wx.chooseMedia({
       count: 1,
       mediaType: ["image"],
       sourceType: [source],
+      sizeType: ["compressed"],
       success: (res) => {
+        const selectedImage = res.tempFiles && res.tempFiles[0]
+          ? res.tempFiles[0].tempFilePath || res.tempFiles[0].path || ""
+          : "";
+        if (!selectedImage) {
+          this.handleImageSelectionFailure();
+          return;
+        }
         this.setData({
-          selectedImage: res.tempFiles[0].tempFilePath,
+          selectedImage,
           selectedSource: source,
           cropApplied: false,
           result: null,
@@ -86,10 +95,23 @@ Page({
           selectedProductName: "",
           labeled: false,
           labelText: "",
-          message: ""
+          message: "照片已选择，请点击开始评测。"
         });
+      },
+      fail: (error) => {
+        if (isUserCancel(error)) {
+          this.setData({ message: "" });
+          return;
+        }
+        this.handleImageSelectionFailure();
       }
     });
+  },
+
+  handleImageSelectionFailure() {
+    const message = "无法读取所选照片，请重新选择或检查相册权限。";
+    this.setData({ message });
+    wx.showToast({ title: message, icon: "none", duration: 3000 });
   },
 
   cropSelectedImage() {
@@ -298,4 +320,8 @@ function formatPercent(value) {
 
 function errorMessage(error, fallback) {
   return error && error.error && error.error.message ? error.error.message : fallback;
+}
+
+function isUserCancel(error) {
+  return Boolean(error && /cancel/i.test(error.errMsg || ""));
 }

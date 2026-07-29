@@ -12,6 +12,7 @@ Page({
     productName: "",
     productPrice: "",
     querying: false,
+    querySource: "",
     saving: false,
     message: "",
     recentItems: []
@@ -166,30 +167,53 @@ Page({
       return;
     }
 
+    this.setData({ message: source === "album" ? "正在打开相册..." : "正在打开相机..." });
     wx.chooseMedia({
       count: remaining,
       mediaType: ["image"],
       sourceType: [source],
-      success: async (res) => {
-        const filePath = res.tempFiles[0].tempFilePath;
-        if (action === "lookup") {
-          await this.submitLookup(filePath, source);
+      sizeType: ["compressed"],
+      success: (res) => {
+        const selectedFiles = (res.tempFiles || [])
+          .map((file) => file.tempFilePath || file.path || "")
+          .filter(Boolean);
+        if (!selectedFiles.length) {
+          this.handleImageSelectionFailure();
           return;
         }
-        const additions = res.tempFiles.map((file) => ({
-          filePath: file.tempFilePath,
+        if (action === "lookup") {
+          this.submitLookup(selectedFiles[0], source);
+          return;
+        }
+        const additions = selectedFiles.map((filePath) => ({
+          filePath,
           source
         }));
         this.setData({
           selectedImages: this.data.selectedImages.concat(additions).slice(0, 6),
           message: ""
         });
+      },
+      fail: (error) => {
+        if (isUserCancel(error)) {
+          this.setData({ message: "" });
+          return;
+        }
+        this.handleImageSelectionFailure();
       }
     });
   },
 
+  handleImageSelectionFailure() {
+    const message = "无法读取所选照片，请重新选择或检查相册权限。";
+    this.setData({ message });
+    wx.showToast({ title: message, icon: "none", duration: 3000 });
+  },
+
   async submitLookup(filePath, source) {
-    this.setData({ querying: true, message: "正在查询店铺价格..." });
+    this.setData({ querying: true, querySource: source, message: "照片已选择，正在识别商品..." });
+    wx.showLoading({ title: "正在识别", mask: true });
+    let toastMessage = "";
     try {
       const result = await uploadRecognition(
         filePath,
@@ -207,11 +231,18 @@ Page({
           selectedImages: [{ filePath, source }],
           message: "该商品还没有定价，请补充价格后保存。"
         });
-        return;
+        toastMessage = "未找到历史定价";
+      } else {
+        const message = errorMessage(error, "查询失败，请换一张清晰照片重试。");
+        this.setData({ message });
+        toastMessage = message;
       }
-      this.setData({ message: errorMessage(error, "查询失败，请换一张清晰照片重试。") });
     } finally {
-      this.setData({ querying: false });
+      wx.hideLoading();
+      this.setData({ querying: false, querySource: "" });
+    }
+    if (toastMessage) {
+      wx.showToast({ title: toastMessage, icon: "none", duration: 3500 });
     }
   },
 
@@ -314,6 +345,10 @@ function errorCode(error) {
 
 function errorMessage(error, fallback) {
   return error && error.error && error.error.message ? error.error.message : fallback;
+}
+
+function isUserCancel(error) {
+  return Boolean(error && /cancel/i.test(error.errMsg || ""));
 }
 
 async function uploadSampleWithRetry(image, productId, context) {

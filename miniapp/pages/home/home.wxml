@@ -29,8 +29,8 @@
   </view>
 
   <view class="lookup-panel" wx:if="{{mode === 'lookup'}}">
-    <button class="primary-button" bindtap="lookupFromCamera" loading="{{querying}}">拍照查询</button>
-    <button class="secondary-button" bindtap="lookupFromAlbum" disabled="{{querying}}">从相册查询</button>
+    <button class="primary-button" bindtap="lookupFromCamera" loading="{{querying && querySource === 'camera'}}" disabled="{{querying}}">拍照查询</button>
+    <button class="secondary-button" bindtap="lookupFromAlbum" loading="{{querying && querySource === 'album'}}" disabled="{{querying}}">从相册查询</button>
     <button class="evaluation-button" bindtap="goEvaluation" disabled="{{querying}}">识别评测</button>
   </view>
 
