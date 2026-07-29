@@ -46,7 +46,9 @@ Page({
       const products = catalog.items || [];
       this.setData({
         products,
-        productNames: products.map((item) => item.productName),
+        productNames: products.map(
+          (item) => `${item.productName}（${item.sampleCount || 1} 张样本）`
+        ),
         stats: formatStats(evaluations.summary)
       });
       if (!products.length) {
@@ -296,6 +298,7 @@ function emptyStats() {
     total: 0,
     labeled: 0,
     top1AccuracyText: "--",
+    candidateRecallText: "--",
     unknownRejectionText: "--",
     decisionAccuracyText: "--"
   };
@@ -306,6 +309,7 @@ function formatStats(summary = {}) {
     ...emptyStats(),
     ...summary,
     top1AccuracyText: formatPercent(summary.top1Accuracy),
+    candidateRecallText: formatPercent(summary.candidateRecall),
     unknownRejectionText: formatPercent(summary.unknownRejectionRate),
     decisionAccuracyText: formatPercent(summary.decisionAccuracy)
   };

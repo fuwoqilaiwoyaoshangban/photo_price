@@ -138,6 +138,18 @@
   border: 0;
 }
 
+.none-candidate-button {
+  min-height: 76rpx;
+  margin: 4rpx 0 0;
+  background: transparent;
+  color: #475467;
+  font-size: 25rpx;
+}
+
+.none-candidate-button::after {
+  border-color: #d0d5dd;
+}
+
 .candidate-name {
   font-size: 28rpx;
   font-weight: 700;

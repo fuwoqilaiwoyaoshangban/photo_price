@@ -2,7 +2,9 @@ App({
   globalData: {
     anonymousUserId: "",
     storeId: "",
-    recognitionImages: {}
+    recognitionImages: {},
+    recognitionSources: {},
+    pendingProductImage: null
   },
 
   onLaunch() {

@@ -118,6 +118,7 @@ function toProductResponse(
     currency: latestPrice.currency,
     matchedExisting,
     priceCount: product.prices.length,
+    sampleCount: product.images.length,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt
   };

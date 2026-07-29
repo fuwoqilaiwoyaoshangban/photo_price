@@ -21,15 +21,21 @@ Page({
   onShow() {
     const storeId = app.globalData.storeId || "";
     const requestedMode = wx.getStorageSync("requestedHomeMode");
+    const pendingProductImage = app.globalData.pendingProductImage;
     if (requestedMode) {
       wx.removeStorageSync("requestedHomeMode");
+    }
+    if (pendingProductImage) {
+      app.globalData.pendingProductImage = null;
     }
 
     this.setData({
       storeId,
       storeDraft: storeId,
       showStoreSetup: !storeId,
-      mode: requestedMode || this.data.mode
+      mode: pendingProductImage ? "record" : requestedMode || this.data.mode,
+      selectedImages: pendingProductImage ? [pendingProductImage] : this.data.selectedImages,
+      message: pendingProductImage ? "请补充商品名称和价格后保存。" : this.data.message
     });
 
     if (storeId) {
@@ -73,7 +79,8 @@ Page({
       const recentItems = (data.items || []).map((item) => ({
         ...item,
         displayImageUrl: item.imageUrl || "",
-        imageFailed: !item.imageUrl
+        imageFailed: !item.imageUrl,
+        sampleSummary: `${item.sampleCount || 1} 张样本 · ${item.priceCount} 次定价`
       }));
       this.setData({ recentItems });
       recentItems.forEach((item, index) => {
@@ -223,6 +230,7 @@ Page({
       );
       wx.setStorageSync(`recognition:${result.recognitionId}`, result);
       app.globalData.recognitionImages[result.recognitionId] = filePath;
+      app.globalData.recognitionSources[result.recognitionId] = source;
       wx.navigateTo({ url: `/pages/result/result?id=${result.recognitionId}` });
     } catch (error) {
       if (errorCode(error) === "PRODUCT_NOT_FOUND") {

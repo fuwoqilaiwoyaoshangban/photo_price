@@ -13,6 +13,8 @@ Page({
     candidates: [],
     needsConfirmation: false,
     confirming: false,
+    confirmingProductId: "",
+    preparingRecord: false,
     currentImageUrl: "",
     sampleImageUrl: "",
     currentImageFailed: false,
@@ -134,7 +136,7 @@ Page({
 
   async confirmCandidate(event) {
     const productId = event.currentTarget.dataset.productId;
-    this.setData({ confirming: true });
+    this.setData({ confirming: true, confirmingProductId: productId });
     try {
       const result = await request(`/recognitions/${this.data.id}/confirm`, {
         method: "POST",
@@ -150,7 +152,7 @@ Page({
     } catch (error) {
       wx.showToast({ title: "确认失败，请重试", icon: "none" });
     } finally {
-      this.setData({ confirming: false });
+      this.setData({ confirming: false, confirmingProductId: "" });
     }
   },
 
@@ -159,8 +161,39 @@ Page({
   },
 
   updatePrice() {
-    wx.setStorageSync("requestedHomeMode", "record");
-    wx.navigateBack();
+    return this.prepareProductRecord();
+  },
+
+  recordAsNew() {
+    return this.prepareProductRecord();
+  },
+
+  async prepareProductRecord() {
+    if (this.data.preparingRecord) {
+      return;
+    }
+    this.setData({ preparingRecord: true });
+    try {
+      const recognitionImages = app.globalData.recognitionImages || {};
+      let filePath = recognitionImages[this.data.id] || this.data.currentImageUrl;
+      if (!filePath) {
+        throw new Error("Recognition image is unavailable");
+      }
+      if (/^https?:\/\//i.test(filePath)) {
+        filePath = await resolveImagePath(filePath);
+      }
+      const recognitionSources = app.globalData.recognitionSources || {};
+      app.globalData.pendingProductImage = {
+        filePath,
+        source: recognitionSources[this.data.id] || "camera"
+      };
+      wx.setStorageSync("requestedHomeMode", "record");
+      wx.navigateBack();
+    } catch (error) {
+      wx.showToast({ title: "照片读取失败，请重新拍摄", icon: "none" });
+    } finally {
+      this.setData({ preparingRecord: false });
+    }
   },
 
   async reportWrong() {

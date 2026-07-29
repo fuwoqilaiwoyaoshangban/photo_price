@@ -6,13 +6,11 @@ import { catalogStore } from "./catalogStore.js";
 import { imageFingerprintService } from "./imageFingerprintService.js";
 import { storageService } from "./storageService.js";
 
-const minimumVisualCandidateThreshold = 0.76;
-const configuredCandidateThreshold = Number(
-  process.env.CANDIDATE_MATCH_THRESHOLD || minimumVisualCandidateThreshold
-);
+const candidateLimit = 5;
+const configuredCandidateThreshold = Number(process.env.CANDIDATE_MATCH_THRESHOLD || 0.6);
 const candidateMatchThreshold = Number.isFinite(configuredCandidateThreshold)
-  ? Math.max(minimumVisualCandidateThreshold, configuredCandidateThreshold)
-  : minimumVisualCandidateThreshold;
+  ? Math.min(1, Math.max(0, configuredCandidateThreshold))
+  : 0.6;
 const configuredAutoMatchThreshold = Number(process.env.AUTO_MATCH_THRESHOLD || 0.82);
 const autoMatchThreshold = Number.isFinite(configuredAutoMatchThreshold)
   ? Math.max(candidateMatchThreshold, configuredAutoMatchThreshold)
@@ -34,7 +32,7 @@ export const recognitionService = {
     const { storeId, userId } = assertContext(input.storeId, input.userId);
     const fingerprint = await imageFingerprintService.create(input.file.buffer);
     const barcode = await barcodeService.detect(input.file.buffer);
-    const matches = await catalogStore.findMatches(storeId, fingerprint, barcode, 3);
+    const matches = await catalogStore.findMatches(storeId, fingerprint, barcode, candidateLimit);
     const eligibleMatches = matches.filter(
       (match) => match.matchType === "barcode" || match.confidence >= candidateMatchThreshold
     );
@@ -322,11 +320,14 @@ function createResult(
 function summarizeEvaluations(items: Array<{
   outcome?: RecognitionResult["evaluationOutcome"];
   label: string | null;
+  expectedProductId: string | null;
+  candidates: ProductCandidate[];
 }>) {
   let decisionCorrect = 0;
   let decisionWrong = 0;
   let existingProductTests = 0;
   let top1Correct = 0;
+  let candidateCovered = 0;
   let unknownTests = 0;
   let unknownRejected = 0;
   let unclear = 0;
@@ -344,6 +345,7 @@ function summarizeEvaluations(items: Array<{
     if (item.label === "evaluation_correct") {
       existingProductTests += 1;
       top1Correct += 1;
+      candidateCovered += 1;
       if (item.outcome === "not_found") {
         decisionWrong += 1;
       } else {
@@ -353,6 +355,12 @@ function summarizeEvaluations(items: Array<{
     }
     if (item.label === "evaluation_wrong") {
       existingProductTests += 1;
+      if (
+        item.expectedProductId &&
+        item.candidates.some((candidate) => candidate.productId === item.expectedProductId)
+      ) {
+        candidateCovered += 1;
+      }
       decisionWrong += 1;
       continue;
     }
@@ -381,6 +389,11 @@ function summarizeEvaluations(items: Array<{
     top1Wrong: existingProductTests - top1Correct,
     top1Accuracy: existingProductTests
       ? Number((top1Correct / existingProductTests).toFixed(4))
+      : null,
+    candidateCovered,
+    candidateMissed: existingProductTests - candidateCovered,
+    candidateRecall: existingProductTests
+      ? Number((candidateCovered / existingProductTests).toFixed(4))
       : null,
     unknownTests,
     unknownRejected,

@@ -131,7 +131,7 @@
           <text class="name">{{item.productName}}</text>
           <text class="price">¥{{item.price}}</text>
         </view>
-        <text class="price-count">{{item.priceCount}} 次定价</text>
+        <text class="price-count">{{item.sampleSummary}}</text>
       </view>
     </block>
     <view class="empty-recent" wx:if="{{storeId && !recentItems.length}}">暂无商品定价</view>

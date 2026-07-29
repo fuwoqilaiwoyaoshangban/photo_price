@@ -59,7 +59,7 @@
     <block wx:for="{{candidates}}" wx:key="productId">
       <button
         class="candidate-button"
-        loading="{{confirming}}"
+        loading="{{confirming && confirmingProductId === item.productId}}"
         disabled="{{confirming}}"
         data-product-id="{{item.productId}}"
         bindtap="confirmCandidate"
@@ -68,6 +68,12 @@
         <text class="candidate-detail">¥{{item.priceText}} · 匹配度 {{item.confidenceText}}</text>
       </button>
     </block>
+    <button
+      class="none-candidate-button"
+      loading="{{preparingRecord}}"
+      disabled="{{confirming || preparingRecord}}"
+      bindtap="recordAsNew"
+    >都不是，录入商品</button>
   </view>
 
   <view class="section" wx:if="{{priceHistory.length}}">
@@ -82,7 +88,7 @@
 
   <view class="result-actions">
     <button class="primary-button" bindtap="continueLookup">继续查价</button>
-    <button class="secondary-button" bindtap="updatePrice">重新定价</button>
+    <button class="secondary-button" bindtap="updatePrice" loading="{{preparingRecord}}" disabled="{{preparingRecord}}">重新定价</button>
   </view>
   <button class="feedback-button" bindtap="reportWrong">商品匹配不准确</button>
 </view>

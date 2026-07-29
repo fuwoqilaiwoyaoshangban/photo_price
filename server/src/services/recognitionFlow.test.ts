@@ -11,7 +11,7 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
   process.env.UPLOADS_DIR = path.join(testRoot, "uploads");
   process.env.PUBLIC_BASE_URL = "http://test.local";
   process.env.AUTO_MATCH_THRESHOLD = "0.95";
-  process.env.CANDIDATE_MATCH_THRESHOLD = "0.76";
+  process.env.CANDIDATE_MATCH_THRESHOLD = "0.60";
 
   try {
     const [{ productService }, { recognitionService }] = await Promise.all([
@@ -31,6 +31,7 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
       price: 19.9,
       source: "camera"
     });
+    assert.equal(product.sampleCount, 1);
 
     const unknownEvaluation = await recognitionService.create({
       file: toUpload(unrelatedPhoto, "evaluation-unknown.jpg"),
@@ -42,7 +43,7 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
     });
     assert.equal(unknownEvaluation.status, "needs_confirmation");
     assert.equal(unknownEvaluation.evaluationMode, true);
-    assert.equal(unknownEvaluation.evaluationOutcome, "not_found");
+    assert.equal(unknownEvaluation.evaluationOutcome, "needs_confirmation");
     assert.equal(unknownEvaluation.candidates.length, 1);
     await recognitionService.feedback(unknownEvaluation.recognitionId, {
       userId: "clerk_evaluator",
@@ -83,18 +84,18 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
     assert.equal(evaluations.total, 2);
     assert.equal(evaluations.summary.labeled, 2);
     assert.equal(evaluations.summary.top1Accuracy, 1);
-    assert.equal(evaluations.summary.unknownRejectionRate, 1);
-    assert.equal(evaluations.summary.decisionAccuracy, 1);
+    assert.equal(evaluations.summary.candidateRecall, 1);
+    assert.equal(evaluations.summary.unknownRejectionRate, 0);
+    assert.equal(evaluations.summary.decisionAccuracy, 0.5);
 
-    await assert.rejects(
-      () => recognitionService.create({
-        file: toUpload(unrelatedPhoto, "unrelated.jpg"),
-        storeId: "STORE_FLOW_TEST",
-        userId: "clerk_2",
-        source: "camera"
-      }),
-      (error: unknown) => (error as { code?: string }).code === "PRODUCT_NOT_FOUND"
-    );
+    const unrelatedReview = await recognitionService.create({
+      file: toUpload(unrelatedPhoto, "unrelated.jpg"),
+      storeId: "STORE_FLOW_TEST",
+      userId: "clerk_2",
+      source: "camera"
+    });
+    assert.equal(unrelatedReview.status, "needs_confirmation");
+    assert.equal(unrelatedReview.candidates.length, 1);
 
     const review = await recognitionService.create({
       file: toUpload(changedBackgroundPhoto, "query.jpg"),

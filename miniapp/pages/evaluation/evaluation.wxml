@@ -13,6 +13,10 @@
       <text class="stat-label">首选准确率</text>
     </view>
     <view class="stat-item">
+      <text class="stat-value">{{stats.candidateRecallText}}</text>
+      <text class="stat-label">候选覆盖率</text>
+    </view>
+    <view class="stat-item">
       <text class="stat-value">{{stats.unknownRejectionText}}</text>
       <text class="stat-label">陌生商品拒识</text>
     </view>

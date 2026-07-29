@@ -26,6 +26,7 @@
   "currency": "CNY",
   "matchedExisting": false,
   "priceCount": 1,
+  "sampleCount": 1,
   "createdAt": "2026-07-26T00:00:00.000Z",
   "updatedAt": "2026-07-26T00:00:00.000Z"
 }
@@ -67,12 +68,12 @@
 
 字段：`image`、`storeId`、`userId`、`source`。命中后返回商品、最新价格、`priceHistory`、查询图片和历史样本图片。
 
-评测模式额外传入 `evaluationMode=true`，可选传入 `cropApplied=true`。评测模式始终保存 Top 3 原始候选和分数，不会返回 `PRODUCT_NOT_FOUND`，也不会把评测照片加入商品样本。
+评测模式额外传入 `evaluationMode=true`，可选传入 `cropApplied=true`。评测模式始终保存 Top 5 原始候选和分数，不会返回 `PRODUCT_NOT_FOUND`，也不会把评测照片加入商品样本。
 
 匹配顺序：
 
 1. 图片内识别到条码时，按当前店铺的条码精确匹配。
-2. 没有条码时，按商品主体图片特征匹配当前店铺的 Top 3 商品。
+2. 没有条码时，按商品主体图片特征匹配当前店铺的 Top 5 商品。
 3. 多样本商品按最佳样本 85% 和次佳样本 15% 聚合得分，并返回实际命中的历史样本图片。
 4. 置信度达到自动阈值且与第二名保持最小分差时返回 `completed`。
 5. 置信度处于候选区间时返回 `needs_confirmation`，前端展示候选商品。
@@ -100,7 +101,7 @@
 }
 ```
 
-低于候选阈值才会返回 `PRODUCT_NOT_FOUND`。
+低于候选复核阈值才会返回 `PRODUCT_NOT_FOUND`。达到候选复核阈值只会进入人工确认；只有同时达到自动命中阈值和最小分差时才会直接返回价格。
 
 ## 识别评测
 
@@ -109,7 +110,7 @@
 - `evaluationMode`：固定为 `true`。
 - `evaluationOutcome`：正式查询逻辑对应的 `auto_match`、`needs_confirmation` 或 `not_found`。
 - `cropApplied`：上传前是否裁剪了目标商品。
-- `candidates`：不经过候选阈值过滤的原始 Top 3 商品及分数。
+- `candidates`：不经过候选阈值过滤的原始 Top 5 商品及分数。
 
 通过 `POST /recognitions/:id/feedback` 标注正确答案：
 
@@ -118,7 +119,7 @@
 - `evaluation_unknown`：照片中的商品尚未录入。
 - `unclear_image`：照片不可用于评测。
 
-`GET /recognitions/evaluations?storeId=STORE001&page=1&pageSize=20` 返回评测记录、标签和汇总指标，包括首选准确率、陌生商品拒识率与最终决策准确率。评测记录不能调用候选确认接口。
+`GET /recognitions/evaluations?storeId=STORE001&page=1&pageSize=20` 返回评测记录、标签和汇总指标，包括首选准确率、候选覆盖率、陌生商品拒识率与最终决策准确率。评测记录不能调用候选确认接口。
 
 ## 查询详情与历史
 
