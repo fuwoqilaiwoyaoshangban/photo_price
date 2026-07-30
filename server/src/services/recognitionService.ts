@@ -7,10 +7,10 @@ import { imageFingerprintService } from "./imageFingerprintService.js";
 import { storageService } from "./storageService.js";
 
 const candidateLimit = 5;
-const configuredCandidateThreshold = Number(process.env.CANDIDATE_MATCH_THRESHOLD || 0.6);
+const configuredCandidateThreshold = Number(process.env.CANDIDATE_MATCH_THRESHOLD || 0.76);
 const candidateMatchThreshold = Number.isFinite(configuredCandidateThreshold)
   ? Math.min(1, Math.max(0, configuredCandidateThreshold))
-  : 0.6;
+  : 0.76;
 const configuredAutoMatchThreshold = Number(process.env.AUTO_MATCH_THRESHOLD || 0.82);
 const autoMatchThreshold = Number.isFinite(configuredAutoMatchThreshold)
   ? Math.max(candidateMatchThreshold, configuredAutoMatchThreshold)
