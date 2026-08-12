@@ -336,7 +336,14 @@ async function migrateLegacyFingerprints(state: CatalogState) {
 function normalizeLocalImageUrl(imageUrl: string, publicBaseUrl: string) {
   try {
     const url = new URL(imageUrl);
-    if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+    const configuredUrl = new URL(publicBaseUrl);
+    const legacyHosts = new Set([
+      "localhost",
+      "127.0.0.1",
+      "82.156.80.86",
+      configuredUrl.hostname
+    ]);
+    if (!legacyHosts.has(url.hostname)) {
       return imageUrl;
     }
     return `${publicBaseUrl.replace(/\/$/, "")}${url.pathname}`;
