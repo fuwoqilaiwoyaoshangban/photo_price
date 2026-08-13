@@ -140,9 +140,9 @@ export const recognitionService = {
     return result;
   },
 
-  async findById(id: string): Promise<RecognitionResult | null> {
+  async findById(id: string, storeId: string): Promise<RecognitionResult | null> {
     const record = await catalogStore.findRecognition(id);
-    return record?.result || null;
+    return record?.storeId === storeId ? record.result : null;
   },
 
   async history(input: { storeId: string; page: number; pageSize: number }) {
@@ -163,10 +163,10 @@ export const recognitionService = {
     };
   },
 
-  async feedback(recognitionId: string, payload: RecognitionFeedback) {
+  async feedback(recognitionId: string, storeId: string, payload: RecognitionFeedback) {
     const record = await catalogStore.findRecognition(recognitionId);
-    if (!record) {
-      throw new AppError(404, "RECOGNITION_NOT_FOUND", "识别记录不存在");
+    if (!record || record.storeId !== storeId) {
+      throw new AppError(404, "RECOGNITION_NOT_FOUND", "识别记录不存在或不属于当前店铺");
     }
 
     const isEvaluationFeedback = [

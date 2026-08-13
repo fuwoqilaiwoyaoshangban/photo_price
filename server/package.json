@@ -13,7 +13,8 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
     "migrate:local-data": "tsx src/scripts/migrateLocalData.ts",
-    "products:merge": "tsx src/scripts/mergeProducts.ts"
+    "products:merge": "tsx src/scripts/mergeProducts.ts",
+    "auth:ensure-store": "tsx src/scripts/ensureStore.ts"
   },
   "dependencies": {
     "@zxing/library": "^0.21.3",

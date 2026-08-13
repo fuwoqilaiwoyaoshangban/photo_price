@@ -6,7 +6,11 @@ Page({
   data: {
     mode: "lookup",
     storeId: "",
-    storeDraft: "",
+    storeName: "",
+    inviteCode: "",
+    displayName: "",
+    setupMode: "join",
+    employeeRole: "",
     showStoreSetup: false,
     selectedImages: [],
     productName: "",
@@ -18,8 +22,16 @@ Page({
     recentItems: []
   },
 
-  onShow() {
-    const storeId = app.globalData.storeId || "";
+  async onShow() {
+    try {
+      await app.ensureLogin();
+    } catch (error) {
+      this.setData({ message: errorMessage(error, "微信登录失败，请重新打开小程序。") });
+      return;
+    }
+    const employee = app.globalData.employee;
+    const store = employee && employee.store;
+    const storeId = store ? store.storeId : "";
     const requestedMode = wx.getStorageSync("requestedHomeMode");
     const pendingProductImage = app.globalData.pendingProductImage;
     if (requestedMode) {
@@ -31,7 +43,10 @@ Page({
 
     this.setData({
       storeId,
-      storeDraft: storeId,
+      storeName: store ? store.storeName : "",
+      employeeRole: employee ? employee.role : "",
+      displayName: employee ? employee.displayName || "" : "",
+      inviteCode: store ? store.inviteCode || "" : "",
       showStoreSetup: !storeId,
       mode: pendingProductImage ? "record" : requestedMode || this.data.mode,
       selectedImages: pendingProductImage ? [pendingProductImage] : this.data.selectedImages,
@@ -48,34 +63,99 @@ Page({
   },
 
   openStoreSetup() {
-    this.setData({ showStoreSetup: true, storeDraft: this.data.storeId });
+    this.setData({ showStoreSetup: true });
   },
 
-  onStoreInput(event) {
-    this.setData({ storeDraft: event.detail.value });
-  },
-
-  saveStore() {
-    const storeId = this.data.storeDraft.trim().toUpperCase();
-    if (!storeId) {
-      wx.showToast({ title: "请输入店铺码", icon: "none" });
+  copyInviteCode() {
+    if (!this.data.inviteCode) {
       return;
     }
+    wx.setClipboardData({
+      data: this.data.inviteCode,
+      success: () => wx.showToast({ title: "邀请码已复制", icon: "success" })
+    });
+  },
 
-    wx.setStorageSync("storeId", storeId);
-    app.globalData.storeId = storeId;
-    this.setData({ storeId, storeDraft: storeId, showStoreSetup: false, recentItems: [] });
-    this.loadRecent();
+  async rotateInviteCode() {
+    try {
+      const data = await request("/auth/store/invite-code", { method: "POST" });
+      app.updateStoreInviteCode(data.store.inviteCode);
+      this.setData({ inviteCode: data.store.inviteCode });
+      wx.showToast({ title: "邀请码已更新", icon: "success" });
+    } catch (error) {
+      wx.showToast({ title: errorMessage(error, "更新邀请码失败"), icon: "none" });
+    }
+  },
+
+  switchSetupMode(event) {
+    this.setData({ setupMode: event.currentTarget.dataset.mode, message: "" });
+  },
+
+  onStoreNameInput(event) {
+    this.setData({ storeName: event.detail.value });
+  },
+
+  onInviteCodeInput(event) {
+    this.setData({ inviteCode: event.detail.value });
+  },
+
+  onDisplayNameInput(event) {
+    this.setData({ displayName: event.detail.value });
+  },
+
+  async saveStore() {
+    if (this.data.setupMode === "create") {
+      await this.createStore();
+      return;
+    }
+    await this.bindStore();
+  },
+
+  async bindStore() {
+    const inviteCode = this.data.inviteCode.trim().toUpperCase();
+    if (!inviteCode) {
+      wx.showToast({ title: "请输入店铺邀请码", icon: "none" });
+      return;
+    }
+    try {
+      const data = await request("/auth/store/bind", {
+        method: "POST",
+        data: { inviteCode, displayName: this.data.displayName.trim() || undefined }
+      });
+      app.updateEmployee(data.employee);
+      this.setData({ showStoreSetup: false, inviteCode: "", recentItems: [] });
+      this.onShow();
+    } catch (error) {
+      wx.showToast({ title: errorMessage(error, "加入店铺失败，请检查邀请码。"), icon: "none" });
+    }
+  },
+
+  async createStore() {
+    const storeName = this.data.storeName.trim();
+    if (!storeName) {
+      wx.showToast({ title: "请输入店铺名称", icon: "none" });
+      return;
+    }
+    try {
+      const data = await request("/auth/store", {
+        method: "POST",
+        data: { storeName }
+      });
+      app.updateEmployee(data.employee);
+      this.setData({ showStoreSetup: false, recentItems: [] });
+      this.onShow();
+    } catch (error) {
+      wx.showToast({ title: errorMessage(error, "创建店铺失败，请稍后重试。"), icon: "none" });
+    }
   },
 
   async loadRecent() {
-    const storeId = encodeURIComponent(this.data.storeId);
-    if (!storeId) {
+    if (!this.data.storeId) {
       return;
     }
 
     try {
-      const data = await request(`/products?storeId=${storeId}&page=1&pageSize=3`);
+      const data = await request("/products?page=1&pageSize=3");
       const recentItems = (data.items || []).map((item) => ({
         ...item,
         displayImageUrl: item.imageUrl || "",
@@ -225,8 +305,7 @@ Page({
       const result = await uploadRecognition(
         filePath,
         source,
-        app.globalData.anonymousUserId,
-        this.data.storeId
+        { }
       );
       wx.setStorageSync(`recognition:${result.recognitionId}`, result);
       app.globalData.recognitionImages[result.recognitionId] = filePath;
@@ -283,8 +362,6 @@ Page({
       const primaryImage = images[0];
       const result = await uploadProduct(primaryImage.filePath, {
         source: primaryImage.source,
-        userId: app.globalData.anonymousUserId,
-        storeId: this.data.storeId,
         name: this.data.productName.trim(),
         price
       });
@@ -293,8 +370,7 @@ Page({
         this.setData({ message: `正在上传商品样本 ${index + 1}/${images.length}...` });
         try {
           await uploadSampleWithRetry(images[index], result.productId, {
-            userId: app.globalData.anonymousUserId,
-            storeId: this.data.storeId
+            source: images[index].source
           });
         } catch (error) {
           failedCount += 1;
@@ -330,7 +406,7 @@ Page({
       return true;
     }
     this.setData({ showStoreSetup: true });
-    wx.showToast({ title: "请先设置店铺码", icon: "none" });
+    wx.showToast({ title: "请先加入或创建店铺", icon: "none" });
     return false;
   },
 

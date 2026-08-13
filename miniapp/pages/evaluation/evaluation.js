@@ -25,7 +25,8 @@ Page({
     stats: emptyStats()
   },
 
-  onShow() {
+  async onShow() {
+    await app.ensureLogin();
     const storeId = app.globalData.storeId || "";
     if (!storeId) {
       wx.showToast({ title: "请先设置店铺码", icon: "none" });
@@ -37,11 +38,10 @@ Page({
   },
 
   async loadData() {
-    const storeId = encodeURIComponent(this.data.storeId);
     try {
       const [catalog, evaluations] = await Promise.all([
-        request(`/products?storeId=${storeId}&page=1&pageSize=50`),
-        request(`/recognitions/evaluations?storeId=${storeId}&page=1&pageSize=5`)
+        request("/products?page=1&pageSize=50"),
+        request("/recognitions/evaluations?page=1&pageSize=5")
       ]);
       const products = catalog.items || [];
       this.setData({
@@ -154,8 +154,6 @@ Page({
       const result = await uploadRecognition(
         this.data.selectedImage,
         this.data.selectedSource,
-        app.globalData.anonymousUserId,
-        this.data.storeId,
         { evaluationMode: true, cropApplied: this.data.cropApplied }
       );
       const candidates = (result.candidates || []).map((item) => ({
@@ -234,7 +232,6 @@ Page({
       await request(`/recognitions/${this.data.result.recognitionId}/feedback`, {
         method: "POST",
         data: {
-          userId: app.globalData.anonymousUserId,
           type,
           selectedProductId: selectedProductId || undefined
         }
@@ -250,9 +247,8 @@ Page({
   },
 
   async loadStats() {
-    const storeId = encodeURIComponent(this.data.storeId);
     try {
-      const data = await request(`/recognitions/evaluations?storeId=${storeId}&page=1&pageSize=1`);
+      const data = await request("/recognitions/evaluations?page=1&pageSize=1");
       this.setData({ stats: formatStats(data.summary) });
     } catch (error) {
       // A saved label remains valid even if refreshing the summary fails.

@@ -7,18 +7,26 @@ Page({
     items: []
   },
 
-  onShow() {
-    this.loadHistory();
+  async onShow() {
+    try {
+      await app.ensureLogin();
+      if (!app.globalData.storeId) {
+        this.setData({ items: [] });
+        return;
+      }
+      this.loadHistory();
+    } catch (error) {
+      this.setData({ items: [] });
+    }
   },
 
   async loadHistory() {
     try {
-      const storeId = encodeURIComponent(app.globalData.storeId);
-      if (!storeId) {
+      if (!app.globalData.storeId) {
         this.setData({ items: [] });
         return;
       }
-      const data = await request(`/recognitions/history?storeId=${storeId}&page=1&pageSize=20`);
+      const data = await request("/recognitions/history?page=1&pageSize=20");
       const items = (data.items || []).map((item) => ({
         ...item,
         displayImageUrl: item.thumbnailUrl || "",

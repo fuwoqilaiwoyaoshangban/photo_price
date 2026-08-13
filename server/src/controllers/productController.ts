@@ -1,10 +1,9 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
+import { authContext } from "../middleware/auth.js";
 import { productService } from "../services/productService.js";
 
 const createProductSchema = z.object({
-  storeId: z.string().trim().min(1, "店铺标识不能为空").max(64, "店铺标识不能超过 64 个字符"),
-  userId: z.string().trim().min(1, "用户标识不能为空"),
   name: z.string().trim().max(100, "商品名称不能超过 100 个字符").optional(),
   price: z.coerce
     .number({ invalid_type_error: "价格不能为空" })
@@ -15,14 +14,11 @@ const createProductSchema = z.object({
 });
 
 const listProductSchema = z.object({
-  storeId: z.string().trim().min(1, "店铺标识不能为空").max(64, "店铺标识不能超过 64 个字符"),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(50).default(20)
 });
 
 const addProductImageSchema = z.object({
-  storeId: z.string().trim().min(1, "店铺标识不能为空").max(64, "店铺标识不能超过 64 个字符"),
-  userId: z.string().trim().min(1, "用户标识不能为空"),
   source: z.enum(["camera", "album"]).default("camera")
 });
 
@@ -34,10 +30,11 @@ export async function createProduct(req: Request, res: Response, next: NextFunct
     }
 
     const payload = createProductSchema.parse(req.body);
+    const context = authContext(req);
     const result = await productService.create({
       file: req.file,
-      storeId: payload.storeId,
-      userId: payload.userId,
+      storeId: context.storeId,
+      userId: context.userId,
       name: payload.name || undefined,
       price: payload.price,
       source: payload.source
@@ -52,7 +49,7 @@ export async function createProduct(req: Request, res: Response, next: NextFunct
 export async function listProducts(req: Request, res: Response, next: NextFunction) {
   try {
     const query = listProductSchema.parse(req.query);
-    const result = await productService.list(query);
+    const result = await productService.list({ ...query, storeId: authContext(req).storeId });
     res.json(result);
   } catch (error) {
     next(error);
@@ -67,11 +64,12 @@ export async function addProductImage(req: Request, res: Response, next: NextFun
     }
 
     const payload = addProductImageSchema.parse(req.body);
+    const context = authContext(req);
     const result = await productService.addImage({
       file: req.file,
       productId: req.params.id,
-      storeId: payload.storeId,
-      userId: payload.userId,
+      storeId: context.storeId,
+      userId: context.userId,
       source: payload.source
     });
     res.status(result.imageAdded ? 201 : 200).json(result);

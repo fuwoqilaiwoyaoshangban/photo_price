@@ -7,8 +7,44 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// storeId and userId reference the mall system. This service does not duplicate
-// mall store/member tables, so integration stays API-driven.
+model Store {
+  id          String     @id @db.VarChar(64)
+  name        String     @db.VarChar(100)
+  inviteCode  String     @unique @db.VarChar(32)
+  active      Boolean    @default(true)
+  employees   Employee[]
+  createdAt   DateTime   @default(now()) @db.DateTime(3)
+  updatedAt   DateTime   @updatedAt @db.DateTime(3)
+}
+
+model Employee {
+  id          String        @id @db.VarChar(32)
+  openId      String        @unique @db.VarChar(128)
+  unionId     String?       @db.VarChar(128)
+  displayName String?       @db.VarChar(100)
+  storeId     String?       @db.VarChar(64)
+  store       Store?        @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  role        String        @default("clerk") @db.VarChar(16)
+  active      Boolean       @default(true)
+  sessions    AuthSession[]
+  createdAt   DateTime      @default(now()) @db.DateTime(3)
+  updatedAt   DateTime      @updatedAt @db.DateTime(3)
+
+  @@index([storeId, active], map: "idx_employee_store_active")
+}
+
+model AuthSession {
+  id         String   @id @db.VarChar(32)
+  employeeId String   @db.VarChar(32)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique @db.Char(64)
+  expiresAt  DateTime @db.DateTime(3)
+  createdAt  DateTime @default(now()) @db.DateTime(3)
+
+  @@index([employeeId, expiresAt], map: "idx_auth_session_employee_expires")
+  @@index([expiresAt], map: "idx_auth_session_expires")
+}
+
 model Product {
   id              String        @id @db.VarChar(32)
   storeId         String        @db.VarChar(64)

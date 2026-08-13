@@ -2,20 +2,55 @@
   <view class="store-bar">
     <view class="store-copy">
       <text class="store-label">当前店铺</text>
-      <text class="store-name">{{storeId || '未设置'}}</text>
+      <text class="store-name">{{storeName || '未绑定店铺'}}</text>
     </view>
-    <button class="store-action" size="mini" bindtap="openStoreSetup">切换</button>
+    <button class="store-action" size="mini" bindtap="openStoreSetup">{{storeId ? '管理' : '绑定'}}</button>
   </view>
 
   <view class="store-setup" wx:if="{{showStoreSetup}}">
+    <view class="store-management" wx:if="{{storeId}}">
+      <text class="management-title">员工加入邀请码</text>
+      <view class="invite-row">
+        <text class="invite-code">{{inviteCode || '仅管理员可见'}}</text>
+        <button class="small-action" bindtap="copyInviteCode" disabled="{{!inviteCode}}">复制</button>
+      </view>
+      <button
+        wx:if="{{employeeRole === 'owner' || employeeRole === 'manager'}}"
+        class="secondary-button small-button"
+        bindtap="rotateInviteCode"
+      >更新邀请码</button>
+    </view>
+    <block wx:else>
+    <view class="setup-switch">
+      <view class="setup-option {{setupMode === 'join' ? 'active' : ''}}" data-mode="join" bindtap="switchSetupMode">加入店铺</view>
+      <view class="setup-option {{setupMode === 'create' ? 'active' : ''}}" data-mode="create" bindtap="switchSetupMode">创建店铺</view>
+    </view>
+    <view wx:if="{{setupMode === 'join'}}" class="setup-fields">
+      <input
+        class="store-input"
+        value="{{inviteCode}}"
+        maxlength="32"
+        placeholder="输入店铺邀请码"
+        bindinput="onInviteCodeInput"
+      />
+      <input
+        class="store-input"
+        value="{{displayName}}"
+        maxlength="100"
+        placeholder="员工姓名（选填）"
+        bindinput="onDisplayNameInput"
+      />
+    </view>
     <input
+      wx:if="{{setupMode === 'create'}}"
       class="store-input"
-      value="{{storeDraft}}"
-      maxlength="64"
-      placeholder="输入店铺码"
-      bindinput="onStoreInput"
+      value="{{storeName}}"
+      maxlength="100"
+      placeholder="输入店铺名称"
+      bindinput="onStoreNameInput"
     />
-    <button class="primary-button compact-button" bindtap="saveStore">确认店铺</button>
+    <button class="primary-button compact-button" bindtap="saveStore">{{setupMode === 'join' ? '加入店铺' : '创建店铺'}}</button>
+    </block>
   </view>
 
   <view class="summary">

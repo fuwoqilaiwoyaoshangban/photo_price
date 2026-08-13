@@ -45,7 +45,7 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
     assert.equal(unknownEvaluation.evaluationMode, true);
     assert.equal(unknownEvaluation.evaluationOutcome, "not_found");
     assert.equal(unknownEvaluation.candidates.length, 1);
-    await recognitionService.feedback(unknownEvaluation.recognitionId, {
+    await recognitionService.feedback(unknownEvaluation.recognitionId, "STORE_FLOW_TEST", {
       userId: "clerk_evaluator",
       type: "evaluation_unknown"
     });
@@ -70,7 +70,7 @@ test("confirms a background-changed candidate and reuses it as a new sample", as
       }),
       (error: unknown) => (error as { code?: string }).code === "EVALUATION_CONFIRM_FORBIDDEN"
     );
-    await recognitionService.feedback(knownEvaluation.recognitionId, {
+    await recognitionService.feedback(knownEvaluation.recognitionId, "STORE_FLOW_TEST", {
       userId: "clerk_evaluator",
       type: "evaluation_correct",
       selectedProductId: product.productId

@@ -24,8 +24,14 @@ Page({
     message: "正在加载..."
   },
 
-  onLoad(options) {
+  async onLoad(options) {
     this.setData({ id: options.id });
+    try {
+      await app.ensureLogin();
+    } catch (error) {
+      this.setData({ message: "登录状态失效，请返回首页重新登录。" });
+      return;
+    }
     this.loadResult(options.id);
   },
 
@@ -141,8 +147,6 @@ Page({
       const result = await request(`/recognitions/${this.data.id}/confirm`, {
         method: "POST",
         data: {
-          storeId: app.globalData.storeId,
-          userId: app.globalData.anonymousUserId,
           productId
         }
       });

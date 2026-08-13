@@ -8,6 +8,7 @@ function upload(filePath, path, formData) {
       filePath,
       name: "image",
       formData,
+      header: authHeader(),
       timeout: REQUEST_TIMEOUT,
       success(res) {
         try {
@@ -28,11 +29,9 @@ function upload(filePath, path, formData) {
   });
 }
 
-function uploadRecognition(filePath, source, userId, storeId, options = {}) {
+function uploadRecognition(filePath, source, options = {}) {
   return upload(filePath, "/recognitions", {
     source,
-    userId,
-    storeId,
     evaluationMode: options.evaluationMode ? "true" : "false",
     cropApplied: options.cropApplied ? "true" : "false"
   });
@@ -41,8 +40,6 @@ function uploadRecognition(filePath, source, userId, storeId, options = {}) {
 function uploadProduct(filePath, input) {
   return upload(filePath, "/products", {
     source: input.source,
-    userId: input.userId,
-    storeId: input.storeId,
     name: input.name || "",
     price: String(input.price)
   });
@@ -50,9 +47,7 @@ function uploadProduct(filePath, input) {
 
 function uploadProductImage(filePath, productId, input) {
   return upload(filePath, `/products/${encodeURIComponent(productId)}/images`, {
-    source: input.source,
-    userId: input.userId,
-    storeId: input.storeId
+    source: input.source
   });
 }
 
@@ -62,6 +57,10 @@ function request(path, options = {}) {
       url: `${API_BASE_URL}${path}`,
       method: options.method || "GET",
       data: options.data || {},
+      header: {
+        ...authHeader(options.auth !== false),
+        ...(options.header || {})
+      },
       timeout: REQUEST_TIMEOUT,
       success(res) {
         if (res.statusCode >= 400) {
@@ -75,6 +74,14 @@ function request(path, options = {}) {
       }
     });
   });
+}
+
+function authHeader(enabled = true) {
+  if (!enabled) {
+    return {};
+  }
+  const token = wx.getStorageSync("authToken");
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 function toNetworkError(error, fallback) {

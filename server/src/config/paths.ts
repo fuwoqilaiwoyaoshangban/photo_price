@@ -8,3 +8,6 @@ export const uploadsDir = process.env.UPLOADS_DIR
 export const catalogDataFile = process.env.CATALOG_DATA_FILE
   ? path.resolve(process.env.CATALOG_DATA_FILE)
   : path.join(serverRoot, "data", "catalog.json");
+export const authDataFile = process.env.AUTH_DATA_FILE
+  ? path.resolve(process.env.AUTH_DATA_FILE)
+  : path.join(serverRoot, "data", "auth.json");

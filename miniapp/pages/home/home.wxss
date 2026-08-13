@@ -46,9 +46,82 @@
 }
 
 .store-setup {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 190rpx;
+  display: flex;
+  flex-direction: column;
   gap: 16rpx;
+}
+
+.setup-switch {
+  height: 72rpx;
+  padding: 6rpx;
+  border-radius: 8rpx;
+  background: #e9edf3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6rpx;
+}
+
+.setup-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6rpx;
+  color: #475467;
+  font-size: 26rpx;
+}
+
+.setup-option.active {
+  background: #ffffff;
+  color: #18202b;
+  font-weight: 600;
+}
+
+.setup-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.store-management {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.management-title {
+  color: #667085;
+  font-size: 24rpx;
+}
+
+.invite-row {
+  min-height: 88rpx;
+  padding: 0 20rpx;
+  border: 1rpx solid #d0d5dd;
+  border-radius: 8rpx;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.invite-code {
+  color: #18202b;
+  font-size: 36rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.small-action {
+  margin: 0;
+  padding: 0;
+  color: #1769e0;
+  background: transparent;
+  font-size: 24rpx;
+}
+
+.small-action::after {
+  border: 0;
 }
 
 .store-input,

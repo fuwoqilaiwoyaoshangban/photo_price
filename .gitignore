@@ -7,3 +7,4 @@ server/data/*.json
 deploy/
 backups/
 .DS_Store
+wechat-login*.png
