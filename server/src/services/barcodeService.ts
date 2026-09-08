@@ -18,6 +18,14 @@ const formats = [
   BarcodeFormat.ITF
 ];
 
+export function normalizeBarcode(raw?: string | null): string {
+  const code = (raw || "").trim();
+  if (/^\d{12}$/.test(code)) {
+    return `0${code}`;
+  }
+  return code;
+}
+
 export const barcodeService = {
   async detect(buffer: Buffer): Promise<string | null> {
     const { data, info } = await sharp(buffer)

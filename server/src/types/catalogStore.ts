@@ -20,7 +20,7 @@ export type RegisterProductInput = {
   name?: string;
   price: number;
   barcode?: string;
-  image: CatalogImage;
+  image?: CatalogImage;
   matchThreshold: number;
 };
 
@@ -59,4 +59,12 @@ export interface CatalogStore {
     total: number;
   }>;
   saveFeedback(recognitionId: string, payload: RecognitionFeedback): Promise<void>;
+  findByBarcode(storeId: string, barcode: string): Promise<CatalogProduct | null>;
+  searchProducts(
+    storeId: string,
+    keyword: string,
+    page: number,
+    pageSize: number
+  ): Promise<{ items: CatalogProduct[]; total: number }>;
 }
+

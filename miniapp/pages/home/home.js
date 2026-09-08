@@ -1,5 +1,13 @@
 const app = getApp();
-const { uploadProduct, uploadProductImage, uploadRecognition, request } = require("../../utils/api");
+const {
+  uploadProduct,
+  uploadProductImage,
+  uploadRecognition,
+  recordProduct,
+  lookupProductByBarcode,
+  searchProducts,
+  request
+} = require("../../utils/api");
 const { previewImage, resolveImagePath } = require("../../utils/image");
 
 Page({
@@ -15,6 +23,10 @@ Page({
     selectedImages: [],
     productName: "",
     productPrice: "",
+    recordBarcode: "",
+    searchKeyword: "",
+    searching: false,
+    searchResults: [],
     querying: false,
     querySource: "",
     saving: false,
@@ -59,7 +71,185 @@ Page({
   },
 
   switchMode(event) {
-    this.setData({ mode: event.currentTarget.dataset.mode, message: "" });
+    this.setData({
+      mode: event.currentTarget.dataset.mode,
+      message: "",
+      searchKeyword: "",
+      searchResults: []
+    });
+  },
+
+  scanLookup() {
+    if (!this.ensureStore()) {
+      return;
+    }
+    wx.scanCode({
+      onlyFromCamera: true,
+      scanType: ["barCode"],
+      success: (res) => this.lookupScannedCode((res.result || "").trim()),
+      fail: (error) => {
+        if (!isUserCancel(error)) {
+          wx.showToast({ title: "扫码失败，请重试", icon: "none" });
+        }
+      }
+    });
+  },
+
+  async lookupScannedCode(code) {
+    if (!code) {
+      wx.showToast({ title: "未识别到条码，请重试", icon: "none" });
+      return;
+    }
+    this.setData({ querying: true, message: "" });
+    wx.showLoading({ title: "正在查询", mask: true });
+    try {
+      const product = await lookupProductByBarcode(code);
+      wx.hideLoading();
+      this.setData({ querying: false });
+      this.openPricePage(product.productId);
+    } catch (error) {
+      wx.hideLoading();
+      this.setData({ querying: false });
+      if (errorCode(error) === "PRODUCT_NOT_FOUND") {
+        this.setData({
+          mode: "record",
+          recordBarcode: code,
+          productName: "",
+          productPrice: "",
+          selectedImages: [],
+          message: "该条码还没有定价，请补充价格后保存。"
+        });
+        wx.showToast({ title: "未找到定价，转入录入", icon: "none", duration: 2500 });
+      } else {
+        const message = errorMessage(error, "查询失败，请稍后重试。");
+        this.setData({ message });
+        wx.showToast({ title: message, icon: "none", duration: 3000 });
+      }
+    }
+  },
+
+  openPricePage(productId) {
+    if (!productId) {
+      return;
+    }
+    wx.navigateTo({ url: `/pages/price/price?id=${productId}` });
+  },
+
+  scanRecord() {
+    if (!this.ensureStore()) {
+      return;
+    }
+    wx.scanCode({
+      onlyFromCamera: true,
+      scanType: ["barCode"],
+      success: (res) => this.applyScannedRecordCode((res.result || "").trim()),
+      fail: (error) => {
+        if (!isUserCancel(error)) {
+          wx.showToast({ title: "扫码失败，请重试", icon: "none" });
+        }
+      }
+    });
+  },
+
+  async applyScannedRecordCode(code) {
+    if (!code) {
+      wx.showToast({ title: "未识别到条码，请重试", icon: "none" });
+      return;
+    }
+    this.setData({ recordBarcode: code, message: "" });
+    try {
+      const product = await lookupProductByBarcode(code);
+      this.setData({
+        productName: product.productName,
+        message: `该商品已有定价 ¥${product.price}，保存后将更新价格`
+      });
+    } catch (error) {
+      if (errorCode(error) === "PRODUCT_NOT_FOUND") {
+        this.setData({ productName: "", message: "未找到该条码的定价，填写价格后保存。" });
+      } else {
+        this.setData({ message: "条码已记录，可填写价格保存。" });
+      }
+    }
+  },
+
+  clearRecordBarcode() {
+    if (this.data.saving) {
+      return;
+    }
+    this.setData({ recordBarcode: "", productName: "", message: "" });
+  },
+
+  onSearchInput(event) {
+    this.setData({ searchKeyword: event.detail.value });
+  },
+
+  async searchByName() {
+    if (!this.ensureStore()) {
+      return;
+    }
+    const keyword = this.data.searchKeyword.trim();
+    if (!keyword) {
+      wx.showToast({ title: "请输入商品名称", icon: "none" });
+      return;
+    }
+    this.setData({ searching: true, message: "" });
+    try {
+      const data = await searchProducts(keyword);
+      const searchResults = (data.items || []).map((item) => ({
+        ...item,
+        displayImageUrl: item.imageUrl || "",
+        imageFailed: !item.imageUrl,
+        sampleSummary: `${item.sampleCount || 0} 张图 · ${item.priceCount} 次定价`
+      }));
+      this.setData({ searchResults });
+      searchResults.forEach((item, index) => {
+        this.resolveSearchResultImage(item, index);
+      });
+    } catch (error) {
+      this.setData({ message: errorMessage(error, "搜索失败，请稍后重试。") });
+    } finally {
+      this.setData({ searching: false });
+    }
+  },
+
+  async resolveSearchResultImage(item, index) {
+    if (!item.imageUrl) {
+      return;
+    }
+    try {
+      const displayImageUrl = await resolveImagePath(item.imageUrl);
+      const currentItem = this.data.searchResults[index];
+      if (!currentItem || currentItem.productId !== item.productId) {
+        return;
+      }
+      this.setData({
+        [`searchResults[${index}].displayImageUrl`]: displayImageUrl,
+        [`searchResults[${index}].imageFailed`]: false
+      });
+    } catch (error) {
+      const currentItem = this.data.searchResults[index];
+      if (currentItem && currentItem.productId === item.productId) {
+        this.setData({ [`searchResults[${index}].imageFailed`]: true });
+      }
+    }
+  },
+
+  handleSearchResultImageLoad(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    this.setData({ [`searchResults[${index}].imageFailed`]: false });
+  },
+
+  handleSearchResultImageError(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    this.setData({ [`searchResults[${index}].imageFailed`]: true });
+  },
+
+  openSearchResult(event) {
+    this.openPricePage(event.currentTarget.dataset.id);
+  },
+
+  openPriceFromRecent(event) {
+    this.openPricePage(event.currentTarget.dataset.id);
   },
 
   openStoreSetup() {
@@ -315,8 +505,11 @@ Page({
       if (errorCode(error) === "PRODUCT_NOT_FOUND") {
         this.setData({
           mode: "record",
+          recordBarcode: "",
+          productName: "",
+          productPrice: "",
           selectedImages: [{ filePath, source }],
-          message: "该商品还没有定价，请补充价格后保存。"
+          message: "该商品还没有定价，请补充名称和价格后保存。"
         });
         toastMessage = "未找到历史定价";
       } else {
@@ -345,53 +538,70 @@ Page({
     if (!this.ensureStore()) {
       return;
     }
-    if (!this.data.selectedImages.length) {
-      wx.showToast({ title: "请先拍摄商品", icon: "none" });
-      return;
-    }
-
+    const name = this.data.productName.trim();
+    const barcode = this.data.recordBarcode.trim();
     const price = Number(this.data.productPrice);
     if (!Number.isFinite(price) || price <= 0) {
       wx.showToast({ title: "请输入有效价格", icon: "none" });
+      return;
+    }
+    if (!barcode && !name) {
+      wx.showToast({ title: "无条码商品请填写商品名称", icon: "none" });
       return;
     }
 
     this.setData({ saving: true, message: "正在保存店铺价格..." });
     try {
       const images = this.data.selectedImages;
-      const primaryImage = images[0];
-      const result = await uploadProduct(primaryImage.filePath, {
-        source: primaryImage.source,
-        name: this.data.productName.trim(),
-        price
-      });
-      let failedCount = 0;
-      for (let index = 1; index < images.length; index += 1) {
-        this.setData({ message: `正在上传商品样本 ${index + 1}/${images.length}...` });
-        try {
-          await uploadSampleWithRetry(images[index], result.productId, {
-            source: images[index].source
-          });
-        } catch (error) {
-          failedCount += 1;
-        }
-      }
-
-      if (failedCount) {
-        wx.showModal({
-          title: "商品已保存",
-          content: `价格已保存，${images.length - failedCount}/${images.length} 张样本上传成功。`,
-          showCancel: false
+      let result;
+      let showModal = false;
+      if (!images.length) {
+        result = await recordProduct({
+          barcode: barcode || undefined,
+          name: name || undefined,
+          price
         });
       } else {
-        wx.showToast({ title: result.matchedExisting ? "价格已更新" : "商品已录入", icon: "success" });
+        const primaryImage = images[0];
+        result = await uploadProduct(primaryImage.filePath, {
+          source: primaryImage.source,
+          name: name || undefined,
+          barcode: barcode || undefined,
+          price
+        });
+        let failedCount = 0;
+        for (let index = 1; index < images.length; index += 1) {
+          this.setData({ message: `正在上传商品样本 ${index + 1}/${images.length}...` });
+          try {
+            await uploadSampleWithRetry(images[index], result.productId, {
+              source: images[index].source
+            });
+          } catch (error) {
+            failedCount += 1;
+          }
+        }
+        if (failedCount) {
+          showModal = true;
+          wx.showModal({
+            title: "商品已保存",
+            content: `价格已保存，${images.length - failedCount}/${images.length} 张样本上传成功。`,
+            showCancel: false
+          });
+        }
+      }
+      if (!showModal) {
+        wx.showToast({
+          title: result.matchedExisting ? "价格已更新" : "商品已录入",
+          icon: "success"
+        });
       }
       this.setData({
         mode: "lookup",
         selectedImages: [],
         productName: "",
         productPrice: "",
-        message: failedCount ? "部分样本上传失败，商品和价格已正常保存。" : ""
+        recordBarcode: "",
+        message: ""
       });
       this.loadRecent();
     } catch (error) {

@@ -1,0 +1,38 @@
+<view class="page price-page" wx:if="{{product}}">
+  <view class="price-card">
+    <text class="product-name">{{product.productName}}</text>
+    <view class="barcode-line" wx:if="{{product.barcode}}">
+      <text class="barcode-text">条码 {{product.barcode}}</text>
+      <text class="copy-link" bindtap="copyBarcode">复制</text>
+    </view>
+    <view class="price-line">
+      <text class="currency">¥</text>
+      <text class="big-price">{{priceText}}</text>
+    </view>
+    <text class="price-note">最新定价 · {{product.priceCount}} 次定价记录 · {{product.sampleCount}} 张图</text>
+    <text class="updated-at">更新于 {{updatedAtText}}</text>
+  </view>
+
+  <view class="product-image-block" wx:if="{{product.imageUrl}}">
+    <view class="image-frame" bindtap="previewProductImage" aria-role="button" aria-label="查看商品大图">
+      <image class="product-image" src="{{imageUrl}}" mode="aspectFit" binderror="handleImageError" show-menu-by-longpress="{{true}}"></image>
+    </view>
+    <text class="image-error" wx:if="{{imageFailed}}">图片加载失败</text>
+  </view>
+
+  <view class="history-section" wx:if="{{priceHistory.length}}">
+    <text class="section-title">价格记录</text>
+    <block wx:for="{{priceHistory}}" wx:key="createdAt">
+      <view class="history-row">
+        <text class="history-time">{{item.createdAtText}}</text>
+        <text class="history-price">¥{{item.priceText}}</text>
+      </view>
+    </block>
+  </view>
+
+  <button class="primary-button back-button" bindtap="backToLookup">返回继续查价</button>
+</view>
+
+<view class="page loading-page" wx:else>
+  <text>{{message}}</text>
+</view>

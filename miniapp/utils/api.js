@@ -41,8 +41,30 @@ function uploadProduct(filePath, input) {
   return upload(filePath, "/products", {
     source: input.source,
     name: input.name || "",
+    barcode: input.barcode || "",
     price: String(input.price)
   });
+}
+
+function recordProduct(payload) {
+  return request("/products", {
+    method: "POST",
+    data: payload
+  });
+}
+
+function lookupProductByBarcode(code) {
+  return request(`/products/by-barcode?code=${encodeURIComponent(code)}`);
+}
+
+function searchProducts(keyword) {
+  return request("/products/search", {
+    data: { q: keyword, page: 1, pageSize: 20 }
+  });
+}
+
+function getProduct(productId) {
+  return request(`/products/${encodeURIComponent(productId)}`);
 }
 
 function uploadProductImage(filePath, productId, input) {
@@ -107,5 +129,9 @@ module.exports = {
   uploadRecognition,
   uploadProduct,
   uploadProductImage,
+  recordProduct,
+  lookupProductByBarcode,
+  searchProducts,
+  getProduct,
   request
 };

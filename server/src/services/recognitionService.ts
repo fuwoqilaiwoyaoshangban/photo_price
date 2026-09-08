@@ -284,7 +284,7 @@ function createResult(
     recognitionId,
     status,
     imageUrl,
-    matchedImageUrl: topMatch.matchedImage.imageUrl,
+    matchedImageUrl: topMatch.matchedImage?.imageUrl || '',
     topCandidate,
     price: {
       min: latestPrice.value,

@@ -24,7 +24,7 @@ export const mysqlCatalogStore: CatalogStore = {
     const barcodeProduct = input.barcode
       ? await prisma.product.findFirst({ where: { storeId: input.storeId, barcode: input.barcode } })
       : null;
-    const visualMatch = barcodeProduct
+    const visualMatch = barcodeProduct || !input.image
       ? null
       : (await this.findMatches(input.storeId, input.image.fingerprint, null, 1))[0];
     const canUseVisualMatch = visualMatch &&
@@ -34,7 +34,7 @@ export const mysqlCatalogStore: CatalogStore = {
 
     const productId = existingId || `prod_${nanoid(12)}`;
     const priceId = `price_${nanoid(12)}`;
-    const imageData = toImageCreateInput(input.image);
+    const imageData = input.image ? toImageCreateInput(input.image) : undefined;
 
     await prisma.$transaction(async (transaction) => {
       if (existingId) {
@@ -43,7 +43,7 @@ export const mysqlCatalogStore: CatalogStore = {
           data: {
             name: input.name || undefined,
             barcode: barcodeProduct?.barcode || input.barcode || undefined,
-            images: { create: imageData },
+            images: input.image ? { create: imageData } : undefined,
             prices: {
               create: {
                 id: priceId,
@@ -64,7 +64,7 @@ export const mysqlCatalogStore: CatalogStore = {
           createdByUserId: input.userId,
           name: input.name || "未命名商品",
           barcode: input.barcode,
-          images: { create: imageData },
+          images: input.image ? { create: imageData } : undefined,
           prices: {
             create: {
               id: priceId,
@@ -99,7 +99,8 @@ export const mysqlCatalogStore: CatalogStore = {
     }
 
     const products = await prisma.product.findMany({ where: { storeId }, include: productInclude });
-    return products
+    const productsWithSamples = products.filter((product) => product.images.length > 0);
+    return productsWithSamples
       .map((product) => {
         const catalogProduct = toCatalogProduct(product);
         const score = imageFingerprintService.productSimilarity(
@@ -127,6 +128,39 @@ export const mysqlCatalogStore: CatalogStore = {
 
   async listProducts(storeId, page, pageSize) {
     const where = { storeId };
+    const [products, total] = await prisma.$transaction([
+      prisma.product.findMany({
+        where,
+        include: productInclude,
+        orderBy: { updatedAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      }),
+      prisma.product.count({ where })
+    ]);
+    return { items: products.map(toCatalogProduct), total };
+  },
+
+  async findByBarcode(storeId, barcode) {
+    const product = await prisma.product.findFirst({
+      where: { storeId, barcode },
+      include: productInclude
+    });
+    return product ? toCatalogProduct(product) : null;
+  },
+
+  async searchProducts(storeId, keyword, page, pageSize) {
+    const normalized = keyword.trim();
+    if (!normalized) {
+      return { items: [], total: 0 };
+    }
+    const where = {
+      storeId,
+      OR: [
+        { name: { contains: normalized } },
+        { barcode: { contains: normalized } }
+      ]
+    };
     const [products, total] = await prisma.$transaction([
       prisma.product.findMany({
         where,

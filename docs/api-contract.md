@@ -4,33 +4,63 @@
 
 ## 录入或更新商品价格
 
-`POST /products`，请求类型为 `multipart/form-data`。
+`POST /products`。优先使用扫条码录入：传 JSON body 即可，无需图片；需要附带照片时改用 `multipart/form-data` 并同时传 `image`。
 
 字段：
 
-- `image`：商品图片，必填，支持 JPG、PNG、WebP，最大 8MB。
-- `storeId`：当前店铺标识，必填。
-- `userId`：操作员工标识，必填。
-- `name`：商品名称，选填。
+- `barcode`：商品条码，选填。来自小程序 `wx.scanCode` 的扫码结果；服务端会做归一化（12 位 UPC-A 自动转为 13 位 EAN-13 后落库）。
+- `image`：商品图片，选填。支持 JPG、PNG、WebP，最大 8MB。
+- `name`：商品名称。无条码时必填（用于后续名称查询），有条码时选填。
 - `price`：商品价格，必填，必须大于 0。
-- `source`：`camera` 或 `album`。
+- `source`：`camera` 或 `album`，仅在携带图片时有意义。
 
-响应示例：
+行为：
+
+- 店铺内条码已存在：合并到该商品并追加价格记录，响应 `matchedExisting: true`。
+- 条码不存在：创建带条码的新商品。
+- 无条码且带图片：服务端先尝试从图片解码条码；仍无条码且未提供名称时返回 `PRODUCT_NAME_REQUIRED`。
+
+响应示例（无图录入时 `imageUrl` 为空）：
 
 ```json
 {
   "productId": "prod_123",
   "productName": "矿泉水 550ml",
-  "imageUrl": "http://localhost:3000/uploads/product_123.jpg",
+  "barcode": "6901234567892",
+  "imageUrl": "",
   "price": 2.5,
   "currency": "CNY",
   "matchedExisting": false,
   "priceCount": 1,
-  "sampleCount": 1,
+  "sampleCount": 0,
   "createdAt": "2026-07-26T00:00:00.000Z",
   "updatedAt": "2026-07-26T00:00:00.000Z"
 }
 ```
+
+## 扫码查价
+
+`GET /products/by-barcode?code=6901234567892`
+
+按当前店铺精确返回该条码商品，包含最新价格、`priceHistory` 等详情。未录入时返回 404 `PRODUCT_NOT_FOUND`，小程序据此直接转入录入流程并预填条码。
+
+## 名称模糊查询
+
+`GET /products/search?q=可乐&page=1&pageSize=20`
+
+在当前店铺内按商品名称或条码做包含匹配（大小写不敏感），按最近更新排序，返回商品摘要列表。用于无条码商品查询和扫码失败时的兜底。
+
+## 商品详情
+
+`GET /products/:id`
+
+按当前店铺返回商品摘要、最新价格与最近 10 条价格历史，扫码查价与名称搜索结果统一跳转到该接口渲染价格页。
+
+## 店铺商品列表
+
+`GET /products?page=1&pageSize=20`
+
+返回当前店铺最近更新的商品（用于“最近定价”列表），绝不跨店查询。
 
 ## 追加商品图片样本
 
@@ -55,12 +85,6 @@
   "sampleCount": 3
 }
 ```
-
-## 查询店铺商品
-
-`GET /products?storeId=STORE001&page=1&pageSize=20`
-
-返回当前店铺最近更新的商品，绝不跨店查询。
 
 ## 拍照查价
 

@@ -29,7 +29,7 @@ export const jsonCatalogStore: CatalogStore = {
     name?: string;
     price: number;
     barcode?: string;
-    image: CatalogImage;
+    image?: CatalogImage;
     matchThreshold: number;
   }) {
     return mutate((state) => {
@@ -39,7 +39,9 @@ export const jsonCatalogStore: CatalogStore = {
             (product) => product.storeId === input.storeId && product.barcode === input.barcode
           )
         : undefined;
-      const visualMatch = findVisualMatches(state.products, input.storeId, input.image.fingerprint)[0];
+      const visualMatch = input.image
+        ? findVisualMatches(state.products, input.storeId, input.image.fingerprint)[0]
+        : undefined;
       const visualCanUpdateBarcodeProduct =
         visualMatch && (!input.barcode || !visualMatch.product.barcode);
       const existing =
@@ -51,8 +53,10 @@ export const jsonCatalogStore: CatalogStore = {
       if (existing) {
         existing.name = input.name || existing.name;
         existing.barcode = existing.barcode || input.barcode;
-        existing.images.push(input.image);
-        existing.images = existing.images.slice(-12);
+        if (input.image) {
+          existing.images.push(input.image);
+          existing.images = existing.images.slice(-12);
+        }
         existing.prices.push({
           priceId: `price_${nanoid(12)}`,
           createdByUserId: input.userId,
@@ -69,7 +73,8 @@ export const jsonCatalogStore: CatalogStore = {
         storeId: input.storeId,
         createdByUserId: input.userId,
         name: input.name || "未命名商品",
-        images: [input.image],
+        barcode: input.barcode,
+        images: input.image ? [input.image] : [],
         prices: [
           {
             priceId: `price_${nanoid(12)}`,
@@ -86,6 +91,33 @@ export const jsonCatalogStore: CatalogStore = {
       state.products.push(product);
       return { product, matchedExisting: false };
     });
+  },
+
+  async findByBarcode(storeId: string, barcode: string) {
+    const state = await snapshot();
+    return state.products.find(
+      (product) => product.storeId === storeId && product.barcode === barcode
+    ) || null;
+  },
+
+  async searchProducts(storeId: string, keyword: string, page: number, pageSize: number) {
+    const state = await snapshot();
+    const normalized = keyword.trim().toLowerCase();
+    const products = state.products
+      .filter((product) => {
+        if (product.storeId !== storeId || !normalized) {
+          return false;
+        }
+        const name = (product.name || "").toLowerCase();
+        const barcode = (product.barcode || "").toLowerCase();
+        return name.includes(normalized) || barcode.includes(normalized);
+      })
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+
+    return {
+      items: products.slice((page - 1) * pageSize, page * pageSize),
+      total: products.length
+    };
   },
 
   async findMatches(
@@ -226,7 +258,7 @@ function findVisualMatches(
   matchType: "visual";
 }> {
   return products
-    .filter((product) => product.storeId === storeId)
+    .filter((product) => product.storeId === storeId && product.images.length > 0)
     .map((product) => {
       const score = imageFingerprintService.productSimilarity(
         fingerprint,

@@ -55,21 +55,67 @@
 
   <view class="summary">
     <text class="title">店铺商品价格</text>
-    <text class="subtitle">{{mode === 'lookup' ? '拍照查询店内统一价格' : '录入或更新店内商品价格'}}</text>
+    <text class="subtitle">{{mode === 'lookup' ? '扫码或按名称查询店内统一价格' : '录入或更新店内商品价格'}}</text>
   </view>
 
   <view class="mode-switch">
-    <view class="mode-option {{mode === 'lookup' ? 'active' : ''}}" data-mode="lookup" bindtap="switchMode">拍照查价</view>
+    <view class="mode-option {{mode === 'lookup' ? 'active' : ''}}" data-mode="lookup" bindtap="switchMode">查价</view>
     <view class="mode-option {{mode === 'record' ? 'active' : ''}}" data-mode="record" bindtap="switchMode">录入商品</view>
   </view>
 
   <view class="lookup-panel" wx:if="{{mode === 'lookup'}}">
-    <button class="primary-button" bindtap="lookupFromCamera" loading="{{querying && querySource === 'camera'}}" disabled="{{querying}}">拍照查询</button>
-    <button class="secondary-button" bindtap="lookupFromAlbum" loading="{{querying && querySource === 'album'}}" disabled="{{querying}}">从相册查询</button>
+    <button class="primary-button scan-button" bindtap="scanLookup" loading="{{querying}}" disabled="{{querying}}">扫条码查价</button>
+
+    <view class="search-row">
+      <input
+        class="search-input"
+        value="{{searchKeyword}}"
+        maxlength="50"
+        confirm-type="search"
+        placeholder="输入商品名称查询"
+        bindinput="onSearchInput"
+        bindconfirm="searchByName"
+      />
+      <button class="search-button" bindtap="searchByName" loading="{{searching}}" disabled="{{searching || querying}}">搜索</button>
+    </view>
+
+    <view class="search-results" wx:if="{{searchResults.length}}">
+      <block wx:for="{{searchResults}}" wx:key="productId">
+        <view class="recent-item search-result" data-id="{{item.productId}}" bindtap="openSearchResult" aria-role="button" aria-label="查看商品价格">
+          <view class="recent-thumb-frame">
+            <image class="recent-thumb" src="{{item.displayImageUrl}}" mode="aspectFill" data-index="{{index}}" bindload="handleSearchResultImageLoad" binderror="handleSearchResultImageError"></image>
+            <view class="thumb-error" wx:if="{{item.imageFailed}}">{{item.imageUrl ? '加载失败' : '无图'}}</view>
+          </view>
+          <view class="recent-copy">
+            <text class="name">{{item.productName}}</text>
+            <text class="meta-line">{{item.barcode ? '条码 ' + item.barcode : '无条码'}}</text>
+          </view>
+          <view class="recent-price">
+            <text class="price">¥{{item.price}}</text>
+            <text class="price-count">{{item.priceCount}} 次定价</text>
+          </view>
+        </view>
+      </block>
+    </view>
+    <view class="search-empty" wx:if="{{!searching && searchKeyword && !searchResults.length}}">没有找到匹配商品，试试其他名称</view>
+
+    <view class="photo-lookup-row">
+      <button class="secondary-button small-button" bindtap="lookupFromCamera" loading="{{querying && querySource === 'camera'}}" disabled="{{querying}}">拍照查询</button>
+      <button class="secondary-button small-button" bindtap="lookupFromAlbum" loading="{{querying && querySource === 'album'}}" disabled="{{querying}}">相册查询</button>
+    </view>
     <button class="evaluation-button" bindtap="goEvaluation" disabled="{{querying}}">识别评测</button>
   </view>
 
   <view class="record-panel" wx:else>
+    <view class="record-barcode-row">
+      <button class="secondary-button small-button barcode-scan-button" bindtap="scanRecord" disabled="{{saving}}">扫条码录入</button>
+      <view class="barcode-chip" wx:if="{{recordBarcode}}">
+        <text class="barcode-code">条码 {{recordBarcode}}</text>
+        <text class="link" catchtap="clearRecordBarcode">清除</text>
+      </view>
+    </view>
+    <text class="barcode-hint" wx:if="{{recordBarcode}}">已扫描条码，可直接填价格保存，拍照可选</text>
+
     <view class="sample-grid" wx:if="{{selectedImages.length}}">
       <block wx:for="{{selectedImages}}" wx:key="filePath">
         <view class="sample-tile">
@@ -95,7 +141,7 @@
       </block>
     </view>
     <view wx:else class="image-placeholder">
-      <text>尚未选择商品图片</text>
+      <text>尚未选择商品图片（扫码录入可不拍）</text>
     </view>
 
     <text class="sample-count" wx:if="{{selectedImages.length}}">已选择 {{selectedImages.length}}/6 张</text>
@@ -106,12 +152,12 @@
     </view>
 
     <view class="form-field">
-      <text class="field-label">商品名称</text>
+      <text class="field-label">商品名称 <text class="required" wx:if="{{!recordBarcode}}">*</text></text>
       <input
         class="text-input"
         value="{{productName}}"
         maxlength="100"
-        placeholder="选填"
+        placeholder="{{recordBarcode ? '选填' : '无条码必填'}}"
         bindinput="onNameInput"
       />
     </view>
@@ -162,8 +208,9 @@
           ></image>
           <view class="thumb-error" wx:if="{{item.imageFailed}}">加载失败</view>
         </view>
-        <view class="recent-copy">
+        <view class="recent-copy" data-id="{{item.productId}}" bindtap="openPriceFromRecent">
           <text class="name">{{item.productName}}</text>
+          <text class="meta-line" wx:if="{{item.barcode}}">条码 {{item.barcode}}</text>
           <text class="price">¥{{item.price}}</text>
         </view>
         <text class="price-count">{{item.sampleSummary}}</text>

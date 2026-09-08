@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/home/home",
+    "pages/price/price",
     "pages/result/result",
     "pages/history/history",
     "pages/evaluation/evaluation"
